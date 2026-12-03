@@ -1,0 +1,85 @@
+{
+  "event": "order.released",
+  "delivery_id": 2,
+  "schema_version": "1.0",
+  "occurred_at": "2026-12-03T20:28:50.191506Z",
+  "warehouse": {
+    "id": 1,
+    "code": "DC1"
+  },
+  "data": {
+    "order": {
+      "id": 8,
+      "number": "ORD000008",
+      "external_id": "#1044",
+      "channel": "SHOPIFY",
+      "priority": 5,
+      "customer_name": "Riley Buyer",
+      "ship_method": "UPS Ground",
+      "requested_ship_date": null,
+      "ship_to": {
+        "name": "Riley Buyer",
+        "address1": "5 Elm St",
+        "address2": null,
+        "city": "Dayton",
+        "state": "OH",
+        "postal_code": "45402",
+        "country": "US"
+      },
+      "lines": [
+        {
+          "line_no": 1,
+          "sku": "MUG-12OZ",
+          "qty_ordered": 2
+        }
+      ]
+    },
+    "tasks": [
+      {
+        "task_id": 20,
+        "task_type": "PICK",
+        "priority": 5,
+        "item": {
+          "id": 9,
+          "sku": "MUG-12OZ",
+          "name": "Ceramic Mug 12oz",
+          "barcode": "000511466046",
+          "uom": "EA",
+          "weight": 0.9,
+          "weight_unit": "lb",
+          "lot_tracked": false
+        },
+        "lot_number": null,
+        "qty": 2,
+        "from_location": {
+          "id": 11,
+          "code": "A-03-03",
+          "zone": "FWD",
+          "type": "BIN",
+          "aisle": "A",
+          "bay": "03",
+          "level": "03",
+          "position": null,
+          "sequence": 110
+        },
+        "to_location": {
+          "id": 55,
+          "code": "STAGE-01",
+          "zone": "SHP",
+          "type": "STAGING",
+          "aisle": null,
+          "bay": null,
+          "level": null,
+          "position": null,
+          "sequence": 550
+        },
+        "order_id": 8,
+        "order_number": "ORD000008",
+        "reference": "ORD000008"
+      }
+    ]
+  },
+  "callbacks": {
+    "confirm_tasks": "https://wms.example.com/api/automation/confirmations"
+  }
+}

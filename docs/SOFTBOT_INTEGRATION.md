@@ -1,5 +1,8 @@
 # Pushing work to a robotics platform (e.g. SOFTBOT)
 
+> Building an HTTP-to-signal connector? The formal contract (JTD schemas, real examples, OpenAPI and
+> drop-in builder files) is in [docs/softbot/](softbot/README.md).
+
 The WMS **pushes** events to external systems over HTTPS (JSON `POST`). Your system acknowledges with any
 `2xx`, does the work, and reports results back through the confirmations API using an API key.
 

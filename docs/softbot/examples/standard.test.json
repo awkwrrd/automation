@@ -1,0 +1,17 @@
+{
+  "event": "test",
+  "delivery_id": 5,
+  "schema_version": "1.0",
+  "occurred_at": "2026-12-03T20:28:50.243122Z",
+  "warehouse": {
+    "id": 1,
+    "code": "DC1"
+  },
+  "data": {
+    "message": "Test from admin",
+    "endpoint": "STANDARD"
+  },
+  "callbacks": {
+    "confirm_tasks": "https://wms.example.com/api/automation/confirmations"
+  }
+}

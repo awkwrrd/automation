@@ -1,0 +1,33 @@
+/* Generic WMS -> domain signal: putaway task created after receiving (Event = putaway.created).
+   STARTER MAPPING: rename target fields to your internal domain model. */
+{
+  "correlation_id": ReceiptNumber,
+  "MessageMetadata": {
+    "MessageType": "PUTAWAY_TASK_CREATED",
+    "CorrelationId": ReceiptNumber,
+    "SourceSystem": "GenericWMS",
+    "SourceEvent": Event,
+    "SourceMessageId": $string(DeliveryId),
+    "IsTest": IsTest,
+    "Timestamp": OccurredAt
+  },
+  "Putaway": {
+    "ReceiptNumber": ReceiptNumber,
+    "Reference": Reference,
+    "Warehouse": Warehouse,
+    "Lines": [Lines.{
+      "Sku": Sku,
+      "Description": Description,
+      "UnitType": UnitType,
+      "Quantity": Quantity,
+      "Tasks": [Tasks.{
+        "TaskId": TaskId,
+        "Quantity": Quantity,
+        "LotNumber": LotNumber,
+        "FromLocation": FromLocation.Code,
+        "ToLocation": ToLocation.Code
+      }]
+    }]
+  },
+  "Callbacks": { "ConfirmTasksUrl": Callbacks.ConfirmTasks }
+}

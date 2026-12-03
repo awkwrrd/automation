@@ -1,0 +1,173 @@
+{
+  "definitions": {
+    "location": {
+      "properties": {
+        "Code": {
+          "type": "string"
+        },
+        "Zone": {
+          "type": "string",
+          "nullable": true
+        },
+        "Type": {
+          "type": "string"
+        },
+        "Aisle": {
+          "type": "string",
+          "nullable": true
+        },
+        "Bay": {
+          "type": "string",
+          "nullable": true
+        },
+        "Level": {
+          "type": "string",
+          "nullable": true
+        },
+        "Position": {
+          "type": "string",
+          "nullable": true
+        },
+        "Sequence": {
+          "type": "int32"
+        }
+      },
+      "additionalProperties": true
+    },
+    "task": {
+      "properties": {
+        "TaskId": {
+          "type": "int32"
+        },
+        "TaskType": {
+          "type": "string"
+        },
+        "Quantity": {
+          "type": "int32"
+        },
+        "LotNumber": {
+          "type": "string",
+          "nullable": true
+        },
+        "FromLocation": {
+          "ref": "location",
+          "nullable": true
+        },
+        "ToLocation": {
+          "ref": "location",
+          "nullable": true
+        },
+        "Priority": {
+          "type": "int32"
+        }
+      },
+      "additionalProperties": true
+    },
+    "callbacks": {
+      "properties": {
+        "ConfirmTasks": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "properties": {
+    "DeliveryId": {
+      "type": "int32"
+    },
+    "SchemaVersion": {
+      "type": "string"
+    },
+    "IsTest": {
+      "type": "boolean"
+    },
+    "OccurredAt": {
+      "type": "timestamp"
+    },
+    "Warehouse": {
+      "type": "string",
+      "nullable": true
+    },
+    "ReceiptNumber": {
+      "type": "string"
+    },
+    "Reference": {
+      "type": "string",
+      "nullable": true
+    },
+    "OrderNumber": {
+      "type": "string",
+      "nullable": true
+    },
+    "Category": {
+      "type": "string"
+    },
+    "Lines": {
+      "elements": {
+        "properties": {
+          "LineNumber": {
+            "type": "int32"
+          },
+          "Sku": {
+            "type": "string"
+          },
+          "Description": {
+            "type": "string"
+          },
+          "Barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "UnitOfMeasure": {
+            "type": "string"
+          },
+          "UnitType": {
+            "type": "string"
+          },
+          "Weight": {
+            "type": "float64",
+            "nullable": true
+          },
+          "WeightUnit": {
+            "type": "string"
+          },
+          "Length": {
+            "type": "float64",
+            "nullable": true
+          },
+          "Width": {
+            "type": "float64",
+            "nullable": true
+          },
+          "Height": {
+            "type": "float64",
+            "nullable": true
+          },
+          "DimensionUnit": {
+            "type": "string"
+          },
+          "LotTracked": {
+            "type": "boolean"
+          },
+          "Quantity": {
+            "type": "int32"
+          },
+          "QuantityToPick": {
+            "type": "int32"
+          },
+          "Tasks": {
+            "elements": {
+              "ref": "task"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "Callbacks": {
+      "ref": "callbacks"
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,85 @@
+{
+  "Event": "order.released",
+  "DeliveryId": 3,
+  "SchemaVersion": "1.0",
+  "IsTest": false,
+  "OccurredAt": "2026-12-03T20:28:23.842135Z",
+  "Warehouse": "DC1",
+  "WaveNumber": null,
+  "OrderId": 8,
+  "OrderNumber": "ORD000008",
+  "ExternalOrderId": "#1044",
+  "Channel": "SHOPIFY",
+  "Category": "STANDARD",
+  "Priority": 5,
+  "ShipMethod": "UPS Ground",
+  "RequestedShipDate": null,
+  "Customer": {
+    "Name": "Riley Buyer",
+    "Email": "riley@example.com",
+    "Phone": null
+  },
+  "ShipTo": {
+    "Name": "Riley Buyer",
+    "Address1": "5 Elm St",
+    "Address2": null,
+    "City": "Dayton",
+    "State": "OH",
+    "PostalCode": "45402",
+    "Country": "US"
+  },
+  "Notes": null,
+  "Lines": [
+    {
+      "LineNumber": 1,
+      "ExternalLineId": null,
+      "Sku": "MUG-12OZ",
+      "Description": "Ceramic Mug 12oz",
+      "Barcode": "000511466046",
+      "UnitOfMeasure": "EA",
+      "UnitType": "EACH",
+      "Weight": 0.9,
+      "WeightUnit": "lb",
+      "Length": null,
+      "Width": null,
+      "Height": null,
+      "DimensionUnit": "in",
+      "LotTracked": false,
+      "Quantity": 2,
+      "QuantityToPick": 2,
+      "Tasks": [
+        {
+          "TaskId": 20,
+          "TaskType": "PICK",
+          "Quantity": 2,
+          "LotNumber": null,
+          "FromLocation": {
+            "Code": "A-03-03",
+            "Zone": "FWD",
+            "Type": "BIN",
+            "Aisle": "A",
+            "Bay": "03",
+            "Level": "03",
+            "Position": null,
+            "Sequence": 110
+          },
+          "ToLocation": {
+            "Code": "STAGE-01",
+            "Zone": "SHP",
+            "Type": "STAGING",
+            "Aisle": null,
+            "Bay": null,
+            "Level": null,
+            "Position": null,
+            "Sequence": 550
+          },
+          "Priority": 5
+        }
+      ]
+    }
+  ],
+  "Callbacks": {
+    "ConfirmTasks": "https://wms.example.com/api/automation/confirmations"
+  },
+  "SendToPaccurate": false
+}

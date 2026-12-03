@@ -1,0 +1,58 @@
+{
+    "workflow_type": "HTTP_TO_SIGNAL",
+    "workflow_technical_name": "GenericWmsToSignal",
+    "workflow_common_name": "Generic WMS: HTTP to Signal (goods out)",
+    "softbot_description": "Receives per-order event messages pushed by the Generic WMS (Dockyard WMS) and publishes them as domain signals.",
+    "template_flow_json_file_path": "",
+    "workflow_configs_to_merge": {
+        "EnableAuthPolicySecretName": "EnableAuthPolicy",
+        "SoftbotAuthPolicySecretName": "SoftbotAuthPolicy",
+        "DefaultOutboundSignalName": "GenericWmsGoodsOutSignal",
+        "UserDefinedBusinessEvent": "GenericWmsToSignal",
+        "WorkflowMetadataBase_ConfigSecretName": "WorkflowMetadataBase",
+        "WorkflowMetadataOverride": {
+            "SoftbotType": "GenericWMS",
+            "WorkflowType": "GenericWmsToSignal"
+        }
+    },
+    "http_in_endpoint": "/api/poc/wms/goods-out",
+    "http_in_method": "POST",
+    "correlation_field_expr": "received_http_request_body.OrderNumber ?? received_http_request_body.ReceiptNumber",
+    "input_validation_jtd_filename": "schemas/wms-order-format.any.jtd.json",
+    "transformation_jsonata_filename": "transformations/mapping_order.jsonata",
+    "multi_message_type_config": {
+        "field_to_switch_on": "Event",
+        "possible_values": {
+            "wave.released": {
+                "correlation_field_expr": "received_http_request_body.OrderNumber",
+                "input_validation_jtd_filename": "schemas/wms-order-released.jtd.json",
+                "transformation_jsonata_filename": "transformations/mapping_order.jsonata",
+                "instance_name": "WAVE_RELEASED"
+            },
+            "order.released": {
+                "correlation_field_expr": "received_http_request_body.OrderNumber",
+                "input_validation_jtd_filename": "schemas/wms-order-released.jtd.json",
+                "transformation_jsonata_filename": "transformations/mapping_order.jsonata",
+                "instance_name": "ORDER_RELEASED"
+            },
+            "test": {
+                "correlation_field_expr": "received_http_request_body.OrderNumber",
+                "input_validation_jtd_filename": "schemas/wms-order-released.jtd.json",
+                "transformation_jsonata_filename": "transformations/mapping_order.jsonata",
+                "instance_name": "TEST"
+            },
+            "task.cancelled": {
+                "correlation_field_expr": "received_http_request_body.OrderNumber",
+                "input_validation_jtd_filename": "schemas/wms-task-cancelled.jtd.json",
+                "transformation_jsonata_filename": "transformations/mapping_cancel.jsonata",
+                "instance_name": "TASK_CANCELLED"
+            },
+            "putaway.created": {
+                "correlation_field_expr": "received_http_request_body.ReceiptNumber",
+                "input_validation_jtd_filename": "schemas/wms-putaway-created.jtd.json",
+                "transformation_jsonata_filename": "transformations/mapping_putaway.jsonata",
+                "instance_name": "PUTAWAY_CREATED"
+            }
+        }
+    }
+}

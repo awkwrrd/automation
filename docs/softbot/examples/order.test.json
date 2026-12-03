@@ -1,0 +1,114 @@
+{
+  "Event": "test",
+  "DeliveryId": 6,
+  "SchemaVersion": "1.0",
+  "IsTest": true,
+  "OccurredAt": "2026-12-03T20:28:23.914956Z",
+  "Warehouse": "DC1",
+  "WaveNumber": null,
+  "OrderId": 0,
+  "OrderNumber": "TEST-0001",
+  "ExternalOrderId": null,
+  "Channel": "TEST",
+  "Category": "STANDARD",
+  "Priority": 5,
+  "ShipMethod": "Ground",
+  "RequestedShipDate": null,
+  "Customer": {
+    "Name": "Test Customer",
+    "Email": null,
+    "Phone": null
+  },
+  "ShipTo": {
+    "Name": "Test Customer",
+    "Address1": "1 Test St",
+    "Address2": null,
+    "City": "Testville",
+    "State": "OH",
+    "PostalCode": "00000",
+    "Country": "US"
+  },
+  "Notes": "Test message - do not fulfil",
+  "Lines": [
+    {
+      "LineNumber": 1,
+      "ExternalLineId": null,
+      "Sku": "TS-BLK-S",
+      "Description": "Classic Tee - Black / S",
+      "Barcode": "001077351355",
+      "UnitOfMeasure": "EA",
+      "UnitType": "LINEAR",
+      "Weight": 0.4,
+      "WeightUnit": "lb",
+      "Length": 12.0,
+      "Width": 1.0,
+      "Height": 0.2,
+      "DimensionUnit": "in",
+      "LotTracked": false,
+      "Quantity": 1,
+      "QuantityToPick": 1,
+      "Tasks": [
+        {
+          "TaskId": 0,
+          "TaskType": "PICK",
+          "Quantity": 1,
+          "LotNumber": null,
+          "FromLocation": {
+            "Code": "TEST-LOC",
+            "Zone": null,
+            "Type": "BIN",
+            "Aisle": null,
+            "Bay": null,
+            "Level": null,
+            "Position": null,
+            "Sequence": 0
+          },
+          "ToLocation": null,
+          "Priority": 5
+        }
+      ]
+    },
+    {
+      "LineNumber": 2,
+      "ExternalLineId": null,
+      "Sku": "TS-BLK-M",
+      "Description": "Classic Tee - Black / M",
+      "Barcode": "003124244184",
+      "UnitOfMeasure": "EA",
+      "UnitType": "EACH",
+      "Weight": 0.4,
+      "WeightUnit": "lb",
+      "Length": null,
+      "Width": null,
+      "Height": null,
+      "DimensionUnit": "in",
+      "LotTracked": false,
+      "Quantity": 2,
+      "QuantityToPick": 2,
+      "Tasks": [
+        {
+          "TaskId": 0,
+          "TaskType": "PICK",
+          "Quantity": 2,
+          "LotNumber": null,
+          "FromLocation": {
+            "Code": "TEST-LOC",
+            "Zone": null,
+            "Type": "BIN",
+            "Aisle": null,
+            "Bay": null,
+            "Level": null,
+            "Position": null,
+            "Sequence": 0
+          },
+          "ToLocation": null,
+          "Priority": 5
+        }
+      ]
+    }
+  ],
+  "Callbacks": {
+    "ConfirmTasks": "https://wms.example.com/api/automation/confirmations"
+  },
+  "SendToPaccurate": false
+}

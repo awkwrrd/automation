@@ -1,0 +1,38 @@
+{
+  "Event": "task.cancelled",
+  "DeliveryId": 4,
+  "SchemaVersion": "1.0",
+  "IsTest": false,
+  "OccurredAt": "2026-12-03T20:28:23.853430Z",
+  "Warehouse": "DC1",
+  "OrderNumber": "ORD000008",
+  "ExternalOrderId": "#1044",
+  "Category": "STANDARD",
+  "Reason": "Order ORD000008 unallocated or cancelled",
+  "Lines": [
+    {
+      "LineNumber": 1,
+      "Sku": "MUG-12OZ",
+      "Description": "Ceramic Mug 12oz",
+      "Barcode": "000511466046",
+      "UnitOfMeasure": "EA",
+      "UnitType": "EACH",
+      "Weight": 0.9,
+      "WeightUnit": "lb",
+      "Length": null,
+      "Width": null,
+      "Height": null,
+      "DimensionUnit": "in",
+      "LotTracked": false,
+      "Quantity": 2,
+      "QuantityDone": 0,
+      "Tasks": [
+        {
+          "TaskId": 20,
+          "TaskType": "PICK"
+        }
+      ]
+    }
+  ],
+  "SendToPaccurate": false
+}

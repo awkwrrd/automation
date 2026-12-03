@@ -1,0 +1,27 @@
+{
+  "event": "task.cancelled",
+  "delivery_id": 3,
+  "schema_version": "1.0",
+  "occurred_at": "2026-12-03T20:28:50.200200Z",
+  "warehouse": {
+    "id": 1,
+    "code": "DC1"
+  },
+  "data": {
+    "reason": "Order ORD000008 unallocated or cancelled",
+    "tasks": [
+      {
+        "task_id": 20,
+        "task_type": "PICK",
+        "order_id": 8,
+        "reference": "ORD000008",
+        "sku": "MUG-12OZ",
+        "qty": 2,
+        "qty_done": 0
+      }
+    ]
+  },
+  "callbacks": {
+    "confirm_tasks": "https://wms.example.com/api/automation/confirmations"
+  }
+}

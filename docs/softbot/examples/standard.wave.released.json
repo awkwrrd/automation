@@ -1,0 +1,208 @@
+{
+  "event": "wave.released",
+  "delivery_id": 1,
+  "schema_version": "1.0",
+  "occurred_at": "2026-12-03T20:28:50.177568Z",
+  "warehouse": {
+    "id": 1,
+    "code": "DC1"
+  },
+  "data": {
+    "wave": {
+      "id": 1,
+      "number": "WAV000001",
+      "description": "Morning ground",
+      "released_at": "2026-12-03T20:28:50.173757Z"
+    },
+    "orders": [
+      {
+        "id": 6,
+        "number": "ORD000006",
+        "external_id": "#1042",
+        "channel": "SHOPIFY",
+        "priority": 5,
+        "customer_name": "Riley Buyer",
+        "ship_method": "UPS Ground",
+        "requested_ship_date": null,
+        "ship_to": {
+          "name": "Riley Buyer",
+          "address1": "5 Elm St",
+          "address2": null,
+          "city": "Dayton",
+          "state": "OH",
+          "postal_code": "45402",
+          "country": "US"
+        },
+        "lines": [
+          {
+            "line_no": 1,
+            "sku": "TS-BLK-S",
+            "qty_ordered": 2
+          },
+          {
+            "line_no": 2,
+            "sku": "MUG-12OZ",
+            "qty_ordered": 1
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "number": "ORD000007",
+        "external_id": "#1043",
+        "channel": "SHOPIFY",
+        "priority": 5,
+        "customer_name": "Riley Buyer",
+        "ship_method": "UPS Ground",
+        "requested_ship_date": null,
+        "ship_to": {
+          "name": "Riley Buyer",
+          "address1": "5 Elm St",
+          "address2": null,
+          "city": "Dayton",
+          "state": "OH",
+          "postal_code": "45402",
+          "country": "US"
+        },
+        "lines": [
+          {
+            "line_no": 1,
+            "sku": "TS-BLK-S",
+            "qty_ordered": 1
+          }
+        ]
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": 17,
+        "task_type": "PICK",
+        "priority": 5,
+        "item": {
+          "id": 1,
+          "sku": "TS-BLK-S",
+          "name": "Classic Tee - Black / S",
+          "barcode": "001077351355",
+          "uom": "EA",
+          "weight": 0.4,
+          "weight_unit": "lb",
+          "lot_tracked": false
+        },
+        "lot_number": null,
+        "qty": 2,
+        "from_location": {
+          "id": 3,
+          "code": "A-01-01",
+          "zone": "FWD",
+          "type": "BIN",
+          "aisle": "A",
+          "bay": "01",
+          "level": "01",
+          "position": null,
+          "sequence": 30
+        },
+        "to_location": {
+          "id": 55,
+          "code": "STAGE-01",
+          "zone": "SHP",
+          "type": "STAGING",
+          "aisle": null,
+          "bay": null,
+          "level": null,
+          "position": null,
+          "sequence": 550
+        },
+        "order_id": 6,
+        "order_number": "ORD000006",
+        "reference": "ORD000006"
+      },
+      {
+        "task_id": 18,
+        "task_type": "PICK",
+        "priority": 5,
+        "item": {
+          "id": 9,
+          "sku": "MUG-12OZ",
+          "name": "Ceramic Mug 12oz",
+          "barcode": "000511466046",
+          "uom": "EA",
+          "weight": 0.9,
+          "weight_unit": "lb",
+          "lot_tracked": false
+        },
+        "lot_number": null,
+        "qty": 1,
+        "from_location": {
+          "id": 11,
+          "code": "A-03-03",
+          "zone": "FWD",
+          "type": "BIN",
+          "aisle": "A",
+          "bay": "03",
+          "level": "03",
+          "position": null,
+          "sequence": 110
+        },
+        "to_location": {
+          "id": 55,
+          "code": "STAGE-01",
+          "zone": "SHP",
+          "type": "STAGING",
+          "aisle": null,
+          "bay": null,
+          "level": null,
+          "position": null,
+          "sequence": 550
+        },
+        "order_id": 6,
+        "order_number": "ORD000006",
+        "reference": "ORD000006"
+      },
+      {
+        "task_id": 19,
+        "task_type": "PICK",
+        "priority": 5,
+        "item": {
+          "id": 1,
+          "sku": "TS-BLK-S",
+          "name": "Classic Tee - Black / S",
+          "barcode": "001077351355",
+          "uom": "EA",
+          "weight": 0.4,
+          "weight_unit": "lb",
+          "lot_tracked": false
+        },
+        "lot_number": null,
+        "qty": 1,
+        "from_location": {
+          "id": 3,
+          "code": "A-01-01",
+          "zone": "FWD",
+          "type": "BIN",
+          "aisle": "A",
+          "bay": "01",
+          "level": "01",
+          "position": null,
+          "sequence": 30
+        },
+        "to_location": {
+          "id": 55,
+          "code": "STAGE-01",
+          "zone": "SHP",
+          "type": "STAGING",
+          "aisle": null,
+          "bay": null,
+          "level": null,
+          "position": null,
+          "sequence": 550
+        },
+        "order_id": 7,
+        "order_number": "ORD000007",
+        "reference": "ORD000007"
+      }
+    ]
+  },
+  "callbacks": {
+    "confirm_tasks": "https://wms.example.com/api/automation/confirmations"
+  }
+}

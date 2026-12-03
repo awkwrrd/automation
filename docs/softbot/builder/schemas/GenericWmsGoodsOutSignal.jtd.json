@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "correlation_id": {
+      "type": "string"
+    },
+    "MessageMetadata": {
+      "properties": {
+        "MessageType": {
+          "type": "string"
+        },
+        "CorrelationId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

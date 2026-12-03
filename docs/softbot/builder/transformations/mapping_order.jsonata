@@ -1,0 +1,50 @@
+/* Generic WMS -> domain signal: goods-out order released (Event = wave.released | order.released | test).
+   STARTER MAPPING: the left-hand (target) names are examples - rename them to your internal domain model.
+   Right-hand fields are the WMS per-order message (see docs/softbot/README.md, "Order message"). */
+{
+  "correlation_id": OrderNumber,
+  "MessageMetadata": {
+    "MessageType": "GOODS_OUT_ORDER_RELEASED",
+    "CorrelationId": OrderNumber,
+    "SourceSystem": "GenericWMS",
+    "SourceEvent": Event,
+    "SourceMessageId": $string(DeliveryId),
+    "IsTest": IsTest,
+    "Timestamp": OccurredAt
+  },
+  "Order": {
+    "OrderNumber": OrderNumber,
+    "ExternalOrderId": ExternalOrderId,
+    "WaveNumber": WaveNumber,
+    "Warehouse": Warehouse,
+    "Channel": Channel,
+    "Category": Category,
+    "Priority": Priority,
+    "ShipMethod": ShipMethod,
+    "RequestedShipDate": RequestedShipDate,
+    "Customer": Customer,
+    "ShipTo": ShipTo,
+    "Notes": Notes,
+    "Lines": [Lines.{
+      "LineNumber": LineNumber,
+      "Sku": Sku,
+      "Description": Description,
+      "Barcode": Barcode,
+      "UnitType": UnitType,
+      "UnitOfMeasure": UnitOfMeasure,
+      "QuantityOrdered": Quantity,
+      "QuantityToPick": QuantityToPick,
+      "Weight": { "Value": Weight, "Unit": WeightUnit },
+      "Dimensions": { "Length": Length, "Width": Width, "Height": Height, "Unit": DimensionUnit },
+      "Tasks": [Tasks.{
+        "TaskId": TaskId,
+        "Quantity": Quantity,
+        "LotNumber": LotNumber,
+        "FromLocation": FromLocation.Code,
+        "ToLocation": ToLocation.Code,
+        "PickSequence": FromLocation.Sequence
+      }]
+    }]
+  },
+  "Callbacks": { "ConfirmTasksUrl": Callbacks.ConfirmTasks }
+}

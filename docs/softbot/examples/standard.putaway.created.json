@@ -1,0 +1,64 @@
+{
+  "event": "putaway.created",
+  "delivery_id": 4,
+  "schema_version": "1.0",
+  "occurred_at": "2026-12-03T20:28:50.221229Z",
+  "warehouse": {
+    "id": 1,
+    "code": "DC1"
+  },
+  "data": {
+    "receipt": {
+      "id": 3,
+      "number": "RCV000003",
+      "reference": "PO-20001"
+    },
+    "tasks": [
+      {
+        "task_id": 21,
+        "task_type": "PUTAWAY",
+        "priority": 5,
+        "item": {
+          "id": 9,
+          "sku": "MUG-12OZ",
+          "name": "Ceramic Mug 12oz",
+          "barcode": "000511466046",
+          "uom": "EA",
+          "weight": 0.9,
+          "weight_unit": "lb",
+          "lot_tracked": false
+        },
+        "lot_number": null,
+        "qty": 12,
+        "from_location": {
+          "id": 1,
+          "code": "DOCK-01",
+          "zone": "RCV",
+          "type": "DOCK",
+          "aisle": null,
+          "bay": null,
+          "level": null,
+          "position": null,
+          "sequence": 10
+        },
+        "to_location": {
+          "id": 11,
+          "code": "A-03-03",
+          "zone": "FWD",
+          "type": "BIN",
+          "aisle": "A",
+          "bay": "03",
+          "level": "03",
+          "position": null,
+          "sequence": 110
+        },
+        "order_id": null,
+        "order_number": null,
+        "reference": "RCV000003"
+      }
+    ]
+  },
+  "callbacks": {
+    "confirm_tasks": "https://wms.example.com/api/automation/confirmations"
+  }
+}

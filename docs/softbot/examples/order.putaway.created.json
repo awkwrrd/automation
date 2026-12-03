@@ -1,0 +1,64 @@
+{
+  "Event": "putaway.created",
+  "DeliveryId": 5,
+  "SchemaVersion": "1.0",
+  "IsTest": false,
+  "OccurredAt": "2026-12-03T20:28:23.883097Z",
+  "Warehouse": "DC1",
+  "ReceiptNumber": "RCV000003",
+  "Reference": "PO-20001",
+  "OrderNumber": null,
+  "Category": "PUTAWAY",
+  "Lines": [
+    {
+      "LineNumber": 1,
+      "Sku": "MUG-12OZ",
+      "Description": "Ceramic Mug 12oz",
+      "Barcode": "000511466046",
+      "UnitOfMeasure": "EA",
+      "UnitType": "EACH",
+      "Weight": 0.9,
+      "WeightUnit": "lb",
+      "Length": null,
+      "Width": null,
+      "Height": null,
+      "DimensionUnit": "in",
+      "LotTracked": false,
+      "Quantity": 12,
+      "QuantityToPick": 12,
+      "Tasks": [
+        {
+          "TaskId": 21,
+          "TaskType": "PUTAWAY",
+          "Quantity": 12,
+          "LotNumber": null,
+          "FromLocation": {
+            "Code": "DOCK-01",
+            "Zone": "RCV",
+            "Type": "DOCK",
+            "Aisle": null,
+            "Bay": null,
+            "Level": null,
+            "Position": null,
+            "Sequence": 10
+          },
+          "ToLocation": {
+            "Code": "A-03-03",
+            "Zone": "FWD",
+            "Type": "BIN",
+            "Aisle": "A",
+            "Bay": "03",
+            "Level": "03",
+            "Position": null,
+            "Sequence": 110
+          },
+          "Priority": 5
+        }
+      ]
+    }
+  ],
+  "Callbacks": {
+    "ConfirmTasks": "https://wms.example.com/api/automation/confirmations"
+  },
+  "SendToPaccurate": false
+}

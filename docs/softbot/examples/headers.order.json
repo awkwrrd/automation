@@ -1,0 +1,13 @@
+{
+  "Accept": "*/*",
+  "Accept-Encoding": "gzip, deflate",
+  "Connection": "keep-alive",
+  "Content-Type": "application/json",
+  "User-Agent": "DockyardWMS/1.0",
+  "X-WMS-Event": "wave.released",
+  "X-WMS-Delivery": "1",
+  "X-WMS-Timestamp": "1796329703",
+  "X-WMS-Signature": "sha256=3ee6ae6b27d9191e406dbbb894f0a5a7cd1dfbc893ea9736f8cb17cdbb13516a",
+  "x-softbot-key": "example-key",
+  "Content-Length": "2178"
+}
