@@ -1,63 +1,65 @@
-{
-  "MessageMetadata": {
-    "CorrelationId": OrderNumber,
-    "MessageTimestamp": OccurredAt,
-    "SourceSystem": "GenericWMS",
-    "SourceEvent": Event,
-    "SourceMessageId": $exists(DeliveryId) ? $string(DeliveryId),
-    "SchemaVersion": SchemaVersion,
-    "IsTest": IsTest = true,
-    "ConfirmTasksUrl": Callbacks.ConfirmTasks
-  },
-  "Task": {
-    "ExternalId": OrderNumber,
-    "TaskType": "PICK",
-    "Characteristics": {
-      "ContainerType": "DEFAULT",
-      "DueDate": RequestedShipDate ? RequestedShipDate & "T00:00:00Z" : OccurredAt,
-      "OrderCategory": Category ? Category : "STANDARD",
-      "Priority": $string(Priority ? Priority : 5),
-      "Instructions": Notes,
-      "OrderId": OrderId,
-      "ExternalOrderId": ExternalOrderId,
-      "WaveNumber": WaveNumber,
-      "Warehouse": Warehouse,
-      "Channel": Channel,
-      "ShipMethod": ShipMethod,
-      "RequestedShipDate": RequestedShipDate,
-      "Customer": Customer,
-      "ShipTo": ShipTo
+$string(
+  {
+    "MessageMetadata": {
+      "CorrelationId": OrderNumber,
+      "MessageTimestamp": OccurredAt,
+      "SourceSystem": "GenericWMS",
+      "SourceEvent": Event,
+      "SourceMessageId": $exists(DeliveryId) ? $string(DeliveryId),
+      "SchemaVersion": SchemaVersion,
+      "IsTest": IsTest = true,
+      "ConfirmTasksUrl": Callbacks.ConfirmTasks
     },
-    "WorkItems": [Lines.(
-      $line := $;
-      Tasks.{
-        "ExternalId": $string(TaskId),
-        "WorkType": TaskType ? TaskType : "PICK",
-        "Characteristics": {
-          "Sku": $line.Sku,
-          "Quantity": $string(Quantity),
-          "Lot": LotNumber,
-          "UnitType": $line.UnitType,
-          "SequenceNumber": $exists($line.LineNumber) ? $string($line.LineNumber),
-          "LineNumber": $line.LineNumber,
-          "ExternalLineId": $line.ExternalLineId,
-          "Description": $line.Description,
-          "Barcode": $line.Barcode,
-          "UnitOfMeasure": $line.UnitOfMeasure,
-          "Weight": $line.Weight,
-          "WeightUnit": $line.WeightUnit,
-          "Length": $line.Length,
-          "Width": $line.Width,
-          "Height": $line.Height,
-          "DimensionUnit": $line.DimensionUnit,
-          "LotTracked": $line.LotTracked,
-          "QuantityOrdered": $line.Quantity,
-          "QuantityToPick": $line.QuantityToPick,
-          "TaskPriority": Priority,
-          "FromLocation": FromLocation,
-          "ToLocation": ToLocation
+    "Task": {
+      "ExternalId": OrderNumber,
+      "TaskType": "PICK",
+      "Characteristics": {
+        "ContainerType": "DEFAULT",
+        "DueDate": RequestedShipDate ? RequestedShipDate & "T00:00:00Z" : OccurredAt,
+        "OrderCategory": Category ? Category : "STANDARD",
+        "Priority": $string(Priority ? Priority : 5),
+        "Instructions": Notes,
+        "OrderId": OrderId,
+        "ExternalOrderId": ExternalOrderId,
+        "WaveNumber": WaveNumber,
+        "Warehouse": Warehouse,
+        "Channel": Channel,
+        "ShipMethod": ShipMethod,
+        "RequestedShipDate": RequestedShipDate,
+        "Customer": Customer,
+        "ShipTo": ShipTo
+      },
+      "WorkItems": [Lines.(
+        $line := $;
+        Tasks.{
+          "ExternalId": $string(TaskId),
+          "WorkType": TaskType ? TaskType : "PICK",
+          "Characteristics": {
+            "Sku": $line.Sku,
+            "Quantity": $string(Quantity),
+            "Lot": LotNumber,
+            "UnitType": $line.UnitType,
+            "SequenceNumber": $exists($line.LineNumber) ? $string($line.LineNumber),
+            "LineNumber": $line.LineNumber,
+            "ExternalLineId": $line.ExternalLineId,
+            "Description": $line.Description,
+            "Barcode": $line.Barcode,
+            "UnitOfMeasure": $line.UnitOfMeasure,
+            "Weight": $line.Weight,
+            "WeightUnit": $line.WeightUnit,
+            "Length": $line.Length,
+            "Width": $line.Width,
+            "Height": $line.Height,
+            "DimensionUnit": $line.DimensionUnit,
+            "LotTracked": $line.LotTracked,
+            "QuantityOrdered": $line.Quantity,
+            "QuantityToPick": $line.QuantityToPick,
+            "TaskPriority": Priority,
+            "FromLocation": FromLocation,
+            "ToLocation": ToLocation
+          }
         }
-      }
-    )]
+      )]
+    }
   }
-}
+)

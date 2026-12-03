@@ -9,7 +9,7 @@ Ingests **order messages** from the Generic WMS (per-order format, `Event` = `wa
 | Workflow technical name | `GenericWmsInbound` |
 | HTTP-in endpoint | `POST /api/poc/generic-wms/events` |
 | Request schema | `schemas/GenericWmsOrderMessage.jtd.json` |
-| Mapping | `mapping.jsonata` (plain JSONata: no comments, backticks or `${`, so it also works pasted inside a JavaScript template string) |
+| Mapping | `mapping.jsonata`: wrapped in `$string( … )` because the SBP expects the mapping to return a JSON string; no comments, backticks or `${` |
 | Output signal / schema | `GenericWmsGoodsOutOrder` / `schemas/GenericWmsGoodsOutOrder.jtd.json` (the internal domain model's task JTD) |
 | Correlation | `OrderNumber` (`received_http_request_body.OrderNumber`) |
 
