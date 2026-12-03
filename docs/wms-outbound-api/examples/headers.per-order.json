@@ -6,8 +6,7 @@
   "User-Agent": "DockyardWMS/1.0",
   "X-WMS-Event": "wave.released",
   "X-WMS-Delivery": "1",
-  "X-WMS-Timestamp": "1796329703",
-  "X-WMS-Signature": "sha256=3ee6ae6b27d9191e406dbbb894f0a5a7cd1dfbc893ea9736f8cb17cdbb13516a",
-  "x-softbot-key": "example-key",
-  "Content-Length": "2178"
+  "X-WMS-Timestamp": "1796330172",
+  "X-WMS-Signature": "sha256=aa3146a69e45aa09a0bd6af38fb7fb07383bb6a991d4b9920af19d4498f4051c",
+  "X-Api-Key": "example-api-key"
 }

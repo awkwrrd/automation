@@ -2,7 +2,7 @@
   "event": "putaway.created",
   "delivery_id": 4,
   "schema_version": "1.0",
-  "occurred_at": "2026-12-03T20:28:50.221229Z",
+  "occurred_at": "2026-12-03T20:36:14.170458Z",
   "warehouse": {
     "id": 1,
     "code": "DC1"

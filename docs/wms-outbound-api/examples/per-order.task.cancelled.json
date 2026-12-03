@@ -3,7 +3,7 @@
   "DeliveryId": 4,
   "SchemaVersion": "1.0",
   "IsTest": false,
-  "OccurredAt": "2026-12-03T20:28:23.853430Z",
+  "OccurredAt": "2026-12-03T20:36:12.271521Z",
   "Warehouse": "DC1",
   "OrderNumber": "ORD000008",
   "ExternalOrderId": "#1044",
@@ -33,6 +33,5 @@
         }
       ]
     }
-  ],
-  "SendToPaccurate": false
+  ]
 }

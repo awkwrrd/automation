@@ -2,7 +2,7 @@
   "event": "order.released",
   "delivery_id": 2,
   "schema_version": "1.0",
-  "occurred_at": "2026-12-03T20:28:50.191506Z",
+  "occurred_at": "2026-12-03T20:36:14.133117Z",
   "warehouse": {
     "id": 1,
     "code": "DC1"

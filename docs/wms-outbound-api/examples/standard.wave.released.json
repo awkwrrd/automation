@@ -2,7 +2,7 @@
   "event": "wave.released",
   "delivery_id": 1,
   "schema_version": "1.0",
-  "occurred_at": "2026-12-03T20:28:50.177568Z",
+  "occurred_at": "2026-12-03T20:36:14.115719Z",
   "warehouse": {
     "id": 1,
     "code": "DC1"
@@ -12,7 +12,7 @@
       "id": 1,
       "number": "WAV000001",
       "description": "Morning ground",
-      "released_at": "2026-12-03T20:28:50.173757Z"
+      "released_at": "2026-12-03T20:36:14.111754Z"
     },
     "orders": [
       {

@@ -3,7 +3,7 @@
   "DeliveryId": 3,
   "SchemaVersion": "1.0",
   "IsTest": false,
-  "OccurredAt": "2026-12-03T20:28:23.842135Z",
+  "OccurredAt": "2026-12-03T20:36:12.262289Z",
   "Warehouse": "DC1",
   "WaveNumber": null,
   "OrderId": 8,
@@ -80,6 +80,5 @@
   ],
   "Callbacks": {
     "ConfirmTasks": "https://wms.example.com/api/automation/confirmations"
-  },
-  "SendToPaccurate": false
+  }
 }

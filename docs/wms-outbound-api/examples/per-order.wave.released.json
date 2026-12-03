@@ -1,34 +1,34 @@
 {
-  "Event": "test",
-  "DeliveryId": 6,
+  "Event": "wave.released",
+  "DeliveryId": 1,
   "SchemaVersion": "1.0",
-  "IsTest": true,
-  "OccurredAt": "2026-12-03T20:28:23.914956Z",
+  "IsTest": false,
+  "OccurredAt": "2026-12-03T20:36:12.245595Z",
   "Warehouse": "DC1",
-  "WaveNumber": null,
-  "OrderId": 0,
-  "OrderNumber": "TEST-0001",
-  "ExternalOrderId": null,
-  "Channel": "TEST",
-  "Category": "STANDARD",
+  "WaveNumber": "WAV000001",
+  "OrderId": 6,
+  "OrderNumber": "ORD000006",
+  "ExternalOrderId": "#1042",
+  "Channel": "SHOPIFY",
+  "Category": "CONSOLIDATION",
   "Priority": 5,
-  "ShipMethod": "Ground",
+  "ShipMethod": "UPS Ground",
   "RequestedShipDate": null,
   "Customer": {
-    "Name": "Test Customer",
-    "Email": null,
+    "Name": "Riley Buyer",
+    "Email": "riley@example.com",
     "Phone": null
   },
   "ShipTo": {
-    "Name": "Test Customer",
-    "Address1": "1 Test St",
+    "Name": "Riley Buyer",
+    "Address1": "5 Elm St",
     "Address2": null,
-    "City": "Testville",
+    "City": "Dayton",
     "State": "OH",
-    "PostalCode": "00000",
+    "PostalCode": "45402",
     "Country": "US"
   },
-  "Notes": "Test message - do not fulfil",
+  "Notes": null,
   "Lines": [
     {
       "LineNumber": 1,
@@ -45,25 +45,34 @@
       "Height": 0.2,
       "DimensionUnit": "in",
       "LotTracked": false,
-      "Quantity": 1,
-      "QuantityToPick": 1,
+      "Quantity": 2,
+      "QuantityToPick": 2,
       "Tasks": [
         {
-          "TaskId": 0,
+          "TaskId": 17,
           "TaskType": "PICK",
-          "Quantity": 1,
+          "Quantity": 2,
           "LotNumber": null,
           "FromLocation": {
-            "Code": "TEST-LOC",
-            "Zone": null,
+            "Code": "A-01-01",
+            "Zone": "FWD",
             "Type": "BIN",
+            "Aisle": "A",
+            "Bay": "01",
+            "Level": "01",
+            "Position": null,
+            "Sequence": 30
+          },
+          "ToLocation": {
+            "Code": "STAGE-01",
+            "Zone": "SHP",
+            "Type": "STAGING",
             "Aisle": null,
             "Bay": null,
             "Level": null,
             "Position": null,
-            "Sequence": 0
+            "Sequence": 550
           },
-          "ToLocation": null,
           "Priority": 5
         }
       ]
@@ -71,37 +80,46 @@
     {
       "LineNumber": 2,
       "ExternalLineId": null,
-      "Sku": "TS-BLK-M",
-      "Description": "Classic Tee - Black / M",
-      "Barcode": "003124244184",
+      "Sku": "MUG-12OZ",
+      "Description": "Ceramic Mug 12oz",
+      "Barcode": "000511466046",
       "UnitOfMeasure": "EA",
       "UnitType": "EACH",
-      "Weight": 0.4,
+      "Weight": 0.9,
       "WeightUnit": "lb",
       "Length": null,
       "Width": null,
       "Height": null,
       "DimensionUnit": "in",
       "LotTracked": false,
-      "Quantity": 2,
-      "QuantityToPick": 2,
+      "Quantity": 1,
+      "QuantityToPick": 1,
       "Tasks": [
         {
-          "TaskId": 0,
+          "TaskId": 18,
           "TaskType": "PICK",
-          "Quantity": 2,
+          "Quantity": 1,
           "LotNumber": null,
           "FromLocation": {
-            "Code": "TEST-LOC",
-            "Zone": null,
+            "Code": "A-03-03",
+            "Zone": "FWD",
             "Type": "BIN",
+            "Aisle": "A",
+            "Bay": "03",
+            "Level": "03",
+            "Position": null,
+            "Sequence": 110
+          },
+          "ToLocation": {
+            "Code": "STAGE-01",
+            "Zone": "SHP",
+            "Type": "STAGING",
             "Aisle": null,
             "Bay": null,
             "Level": null,
             "Position": null,
-            "Sequence": 0
+            "Sequence": 550
           },
-          "ToLocation": null,
           "Priority": 5
         }
       ]
@@ -109,6 +127,5 @@
   ],
   "Callbacks": {
     "ConfirmTasks": "https://wms.example.com/api/automation/confirmations"
-  },
-  "SendToPaccurate": false
+  }
 }
