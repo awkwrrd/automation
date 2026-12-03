@@ -76,9 +76,6 @@
         "Sku": {
           "type": "string"
         },
-        "QuantityOrdered": {
-          "type": "int32"
-        },
         "Tasks": {
           "elements": {
             "ref": "task"
@@ -141,6 +138,10 @@
         "QuantityToPick": {
           "type": "int32",
           "nullable": true
+        },
+        "QuantityOrdered": {
+          "type": "int32",
+          "nullable": true
         }
       },
       "additionalProperties": true
@@ -164,17 +165,21 @@
         "SourceEvent": {
           "type": "string"
         },
-        "SourceMessageId": {
-          "type": "string"
-        },
         "IsTest": {
           "type": "boolean"
-        },
-        "Timestamp": {
-          "type": "timestamp"
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "optionalProperties": {
+        "SourceMessageId": {
+          "type": "string",
+          "nullable": true
+        },
+        "Timestamp": {
+          "type": "timestamp",
+          "nullable": true
+        }
+      }
     },
     "Order": {
       "properties": {

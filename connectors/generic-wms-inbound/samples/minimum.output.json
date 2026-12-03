@@ -1,24 +1,21 @@
 {
-  "correlation_id": "ORD000031",
+  "correlation_id": "ORD000003",
   "MessageMetadata": {
     "MessageType": "GenericWmsGoodsOutOrder",
-    "CorrelationId": "ORD000031",
+    "CorrelationId": "ORD000003",
     "SourceSystem": "GenericWMS",
-    "SourceEvent": "order.released",
-    "SourceMessageId": "57",
-    "IsTest": false,
-    "Timestamp": "2026-12-03T20:28:23Z"
+    "SourceEvent": "wave.released",
+    "IsTest": false
   },
   "Order": {
-    "OrderNumber": "ORD000031",
+    "OrderNumber": "ORD000003",
     "Lines": [
       {
-        "Sku": "TS-BLK-S",
-        "QuantityOrdered": 2,
+        "Sku": "KDX-PORSCHE-BLU-001",
         "Tasks": [
           {
-            "TaskId": 118,
-            "Quantity": 2
+            "TaskId": 33,
+            "Quantity": 1
           }
         ]
       }

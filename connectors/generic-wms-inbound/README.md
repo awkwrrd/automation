@@ -26,10 +26,10 @@ If you change the mapping, regenerate the outputs.
 
 ## Required vs optional (request)
 
-Required: `Event`, `DeliveryId`, `OccurredAt`, `OrderNumber`, `Lines[].Sku`, `Lines[].Quantity`,
-`Lines[].Tasks[]` (may be empty) with `TaskId` and `Quantity`, and `Code` on any location that is present.
+Required: the **minimum for an order to succeed end to end** (routed, picked, confirmed back to the WMS):
+`Event`, `OrderNumber`, `Lines[].Sku`, `Lines[].Tasks[].TaskId` and `Lines[].Tasks[].Quantity`.
 Everything else is optional and may be `null`. The WMS always sends every field, so optional fields simply pass
-through when present. Unknown extra fields are allowed.
+through when present (missing ones are left out of the output). Unknown extra fields are allowed.
 
 ## Output shape
 

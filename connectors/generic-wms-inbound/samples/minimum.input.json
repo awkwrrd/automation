@@ -1,16 +1,13 @@
 {
-  "Event": "order.released",
-  "DeliveryId": 57,
-  "OccurredAt": "2026-12-03T20:28:23Z",
-  "OrderNumber": "ORD000031",
+  "Event": "wave.released",
+  "OrderNumber": "ORD000003",
   "Lines": [
     {
-      "Sku": "TS-BLK-S",
-      "Quantity": 2,
+      "Sku": "KDX-PORSCHE-BLU-001",
       "Tasks": [
         {
-          "TaskId": 118,
-          "Quantity": 2
+          "TaskId": 33,
+          "Quantity": 1
         }
       ]
     }

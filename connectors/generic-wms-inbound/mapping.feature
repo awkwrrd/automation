@@ -22,23 +22,21 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         """
         Given the "GenericWmsInbound" SOFTBOT is deployed on the SBP
 
+
     @jtd
     Scenario: Minimum required fields
         When the SOFTBOT receives a "POST" request on the endpoint "/api/poc/generic-wms/events" with a body matching the "GenericWmsOrderMessage" schema and the fields:
         """
         {
-            "Event": "order.released",
-            "DeliveryId": 57,
-            "OccurredAt": "2026-12-03T20:28:23Z",
-            "OrderNumber": "ORD000031",
+            "Event": "wave.released",
+            "OrderNumber": "ORD000003",
             "Lines": [
                 {
-                    "Sku": "TS-BLK-S",
-                    "Quantity": 2,
+                    "Sku": "KDX-PORSCHE-BLU-001",
                     "Tasks": [
                         {
-                            "TaskId": 118,
-                            "Quantity": 2
+                            "TaskId": 33,
+                            "Quantity": 1
                         }
                     ]
                 }
@@ -48,26 +46,23 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         Then the SOFTBOT publishes a "GenericWmsGoodsOutOrder" event on the SOFTBOT Platform with a body matching the "GenericWmsGoodsOutOrder" schema and the fields:
         """
         {
-            "correlation_id": "ORD000031",
+            "correlation_id": "ORD000003",
             "MessageMetadata": {
                 "MessageType": "GenericWmsGoodsOutOrder",
-                "CorrelationId": "ORD000031",
+                "CorrelationId": "ORD000003",
                 "SourceSystem": "GenericWMS",
-                "SourceEvent": "order.released",
-                "SourceMessageId": "57",
-                "IsTest": false,
-                "Timestamp": "2026-12-03T20:28:23Z"
+                "SourceEvent": "wave.released",
+                "IsTest": false
             },
             "Order": {
-                "OrderNumber": "ORD000031",
+                "OrderNumber": "ORD000003",
                 "Lines": [
                     {
-                        "Sku": "TS-BLK-S",
-                        "QuantityOrdered": 2,
+                        "Sku": "KDX-PORSCHE-BLU-001",
                         "Tasks": [
                             {
-                                "TaskId": 118,
-                                "Quantity": 2
+                                "TaskId": 33,
+                                "Quantity": 1
                             }
                         ]
                     }
@@ -76,7 +71,7 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         }
         """
         And the SOFTBOT responds with a "200" status code
-        And the "GenericWmsInbound" SOFTBOT's correlationId is "ORD000031"
+        And the "GenericWmsInbound" SOFTBOT's correlationId is "ORD000003"
 
     @jtd
     Scenario: Complete mapping example

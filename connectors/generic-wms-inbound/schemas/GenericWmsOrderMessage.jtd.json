@@ -76,9 +76,6 @@
         "Sku": {
           "type": "string"
         },
-        "Quantity": {
-          "type": "int32"
-        },
         "Tasks": {
           "elements": {
             "ref": "task"
@@ -141,6 +138,10 @@
         "QuantityToPick": {
           "type": "int32",
           "nullable": true
+        },
+        "Quantity": {
+          "type": "int32",
+          "nullable": true
         }
       },
       "additionalProperties": true
@@ -149,12 +150,6 @@
   "properties": {
     "Event": {
       "type": "string"
-    },
-    "DeliveryId": {
-      "type": "int32"
-    },
-    "OccurredAt": {
-      "type": "timestamp"
     },
     "OrderNumber": {
       "type": "string"
@@ -274,6 +269,14 @@
         }
       },
       "additionalProperties": true,
+      "nullable": true
+    },
+    "DeliveryId": {
+      "type": "int32",
+      "nullable": true
+    },
+    "OccurredAt": {
+      "type": "timestamp",
       "nullable": true
     }
   },
