@@ -1,0 +1,27 @@
+{
+  "correlation_id": "ORD000031",
+  "MessageMetadata": {
+    "MessageType": "GenericWmsGoodsOutOrder",
+    "CorrelationId": "ORD000031",
+    "SourceSystem": "GenericWMS",
+    "SourceEvent": "order.released",
+    "SourceMessageId": "57",
+    "IsTest": false,
+    "Timestamp": "2026-12-03T20:28:23Z"
+  },
+  "Order": {
+    "OrderNumber": "ORD000031",
+    "Lines": [
+      {
+        "Sku": "TS-BLK-S",
+        "QuantityOrdered": 2,
+        "Tasks": [
+          {
+            "TaskId": 118,
+            "Quantity": 2
+          }
+        ]
+      }
+    ]
+  }
+}

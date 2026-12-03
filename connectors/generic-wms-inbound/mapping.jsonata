@@ -1,0 +1,58 @@
+/* GenericWmsInbound: Generic WMS order message (Event = wave.released | order.released | test)
+   -> GenericWmsGoodsOutOrder signal.
+   Field names follow the WMS message. Optional fields that are missing from the input are left out of the output. */
+{
+  "correlation_id": OrderNumber,
+  "MessageMetadata": {
+    "MessageType": "GenericWmsGoodsOutOrder",
+    "CorrelationId": OrderNumber,
+    "SourceSystem": "GenericWMS",
+    "SourceEvent": Event,
+    "SourceMessageId": $string(DeliveryId),
+    "IsTest": IsTest = true,
+    "Timestamp": OccurredAt
+  },
+  "Order": {
+    "OrderNumber": OrderNumber,
+    "OrderId": OrderId,
+    "ExternalOrderId": ExternalOrderId,
+    "WaveNumber": WaveNumber,
+    "Warehouse": Warehouse,
+    "Channel": Channel,
+    "Category": Category,
+    "Priority": Priority,
+    "ShipMethod": ShipMethod,
+    "RequestedShipDate": RequestedShipDate,
+    "Customer": Customer,
+    "ShipTo": ShipTo,
+    "Notes": Notes,
+    "Lines": [Lines.{
+      "LineNumber": LineNumber,
+      "ExternalLineId": ExternalLineId,
+      "Sku": Sku,
+      "Description": Description,
+      "Barcode": Barcode,
+      "UnitOfMeasure": UnitOfMeasure,
+      "UnitType": UnitType,
+      "LotTracked": LotTracked,
+      "Weight": Weight,
+      "WeightUnit": WeightUnit,
+      "Length": Length,
+      "Width": Width,
+      "Height": Height,
+      "DimensionUnit": DimensionUnit,
+      "QuantityOrdered": Quantity,
+      "QuantityToPick": QuantityToPick,
+      "Tasks": [Tasks.{
+        "TaskId": TaskId,
+        "TaskType": TaskType,
+        "Quantity": Quantity,
+        "LotNumber": LotNumber,
+        "Priority": Priority,
+        "FromLocation": FromLocation,
+        "ToLocation": ToLocation
+      }]
+    }]
+  },
+  "Callbacks": Callbacks ? { "ConfirmTasksUrl": Callbacks.ConfirmTasks }
+}
