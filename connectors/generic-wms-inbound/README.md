@@ -54,5 +54,13 @@ One WMS order becomes one domain **Task**; every WMS pick task (`Lines[].Tasks[]
 | `…WorkItems[].Characteristics.UnitType` | `Lines[].UnitType` |
 | `…WorkItems[].Characteristics.SequenceNumber` | `Lines[].LineNumber` as text |
 
-Lines whose items are picked elsewhere (no tasks for this endpoint) produce no work items. WMS fields with no
-place in the domain model (customer, ship-to, locations, weights …) are not carried over.
+Lines whose items are picked elsewhere (no tasks for this endpoint) produce no work items.
+
+Everything else in the WMS message is carried over as **extra fields** (the domain JTD allows additional
+properties at every level), keeping WMS names and types:
+
+| Extra fields | Placed in |
+|---|---|
+| `SourceSystem` (`"GenericWMS"`), `SourceEvent` (`Event`), `SourceMessageId` (`DeliveryId` as text), `SchemaVersion`, `IsTest`, `ConfirmTasksUrl` (`Callbacks.ConfirmTasks`) | `MessageMetadata` |
+| `OrderId`, `ExternalOrderId`, `WaveNumber`, `Warehouse`, `Channel`, `ShipMethod`, `RequestedShipDate`, `Customer`, `ShipTo` | `Task.Characteristics` |
+| `LineNumber`, `ExternalLineId`, `Description`, `Barcode`, `UnitOfMeasure`, `Weight`, `WeightUnit`, `Length`, `Width`, `Height`, `DimensionUnit`, `LotTracked`, `QuantityOrdered` (line `Quantity`), `QuantityToPick`, `TaskPriority` (task `Priority`), `FromLocation`, `ToLocation` | `Task.WorkItems[].Characteristics` |

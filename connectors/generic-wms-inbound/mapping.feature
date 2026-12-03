@@ -24,6 +24,7 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
 
 
 
+
     @jtd
     Scenario: Minimum required fields
         When the SOFTBOT receives a "POST" request on the endpoint "/api/poc/generic-wms/events" with a body matching the "GenericWmsOrderMessage" schema and the fields:
@@ -50,7 +51,10 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         {
             "MessageMetadata": {
                 "CorrelationId": "ORD000003",
-                "MessageTimestamp": "2026-12-03T20:59:06Z"
+                "MessageTimestamp": "2026-12-03T20:59:06Z",
+                "SourceSystem": "GenericWMS",
+                "SourceEvent": "wave.released",
+                "IsTest": false
             },
             "Task": {
                 "ExternalId": "ORD000003",
@@ -218,7 +222,13 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         {
             "MessageMetadata": {
                 "CorrelationId": "ORD000006",
-                "MessageTimestamp": "2026-12-03T20:36:12.245595Z"
+                "MessageTimestamp": "2026-12-03T20:36:12.245595Z",
+                "SourceSystem": "GenericWMS",
+                "SourceEvent": "wave.released",
+                "SourceMessageId": "1",
+                "SchemaVersion": "1.0",
+                "IsTest": false,
+                "ConfirmTasksUrl": "https://wms.example.com/api/automation/confirmations"
             },
             "Task": {
                 "ExternalId": "ORD000006",
@@ -228,7 +238,28 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
                     "DueDate": "2026-12-05T00:00:00Z",
                     "OrderCategory": "CONSOLIDATION",
                     "Priority": "5",
-                    "Instructions": "Leave at the side door"
+                    "Instructions": "Leave at the side door",
+                    "OrderId": 6,
+                    "ExternalOrderId": "#1042",
+                    "WaveNumber": "WAV000001",
+                    "Warehouse": "DC1",
+                    "Channel": "SHOPIFY",
+                    "ShipMethod": "UPS Ground",
+                    "RequestedShipDate": "2026-12-05",
+                    "Customer": {
+                        "Name": "Riley Buyer",
+                        "Email": "riley@example.com",
+                        "Phone": "+1-937-555-0100"
+                    },
+                    "ShipTo": {
+                        "Name": "Riley Buyer",
+                        "Address1": "5 Elm St",
+                        "Address2": "Suite 200",
+                        "City": "Dayton",
+                        "State": "OH",
+                        "PostalCode": "45402",
+                        "Country": "US"
+                    }
                 },
                 "WorkItems": [
                     {
@@ -239,7 +270,42 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
                             "Quantity": "2",
                             "Lot": null,
                             "UnitType": "LINEAR",
-                            "SequenceNumber": "1"
+                            "SequenceNumber": "1",
+                            "LineNumber": 1,
+                            "ExternalLineId": "gid://shopify/LineItem/10421",
+                            "Description": "Classic Tee - Black / S",
+                            "Barcode": "001077351355",
+                            "UnitOfMeasure": "EA",
+                            "Weight": 0.4,
+                            "WeightUnit": "lb",
+                            "Length": 12,
+                            "Width": 1,
+                            "Height": 0.2,
+                            "DimensionUnit": "in",
+                            "LotTracked": false,
+                            "QuantityOrdered": 2,
+                            "QuantityToPick": 2,
+                            "TaskPriority": 5,
+                            "FromLocation": {
+                                "Code": "A-01-01",
+                                "Zone": "FWD",
+                                "Type": "BIN",
+                                "Aisle": "A",
+                                "Bay": "01",
+                                "Level": "01",
+                                "Position": null,
+                                "Sequence": 30
+                            },
+                            "ToLocation": {
+                                "Code": "STAGE-01",
+                                "Zone": "SHP",
+                                "Type": "STAGING",
+                                "Aisle": null,
+                                "Bay": null,
+                                "Level": null,
+                                "Position": null,
+                                "Sequence": 550
+                            }
                         }
                     },
                     {
@@ -250,7 +316,42 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
                             "Quantity": "1",
                             "Lot": "LOT-2611",
                             "UnitType": "EACH",
-                            "SequenceNumber": "2"
+                            "SequenceNumber": "2",
+                            "LineNumber": 2,
+                            "ExternalLineId": "gid://shopify/LineItem/10422",
+                            "Description": "Ceramic Mug 12oz",
+                            "Barcode": "000511466046",
+                            "UnitOfMeasure": "EA",
+                            "Weight": 0.9,
+                            "WeightUnit": "lb",
+                            "Length": 5,
+                            "Width": 4,
+                            "Height": 4.5,
+                            "DimensionUnit": "in",
+                            "LotTracked": true,
+                            "QuantityOrdered": 1,
+                            "QuantityToPick": 1,
+                            "TaskPriority": 5,
+                            "FromLocation": {
+                                "Code": "A-03-03",
+                                "Zone": "FWD",
+                                "Type": "BIN",
+                                "Aisle": "A",
+                                "Bay": "03",
+                                "Level": "03",
+                                "Position": null,
+                                "Sequence": 110
+                            },
+                            "ToLocation": {
+                                "Code": "STAGE-01",
+                                "Zone": "SHP",
+                                "Type": "STAGING",
+                                "Aisle": null,
+                                "Bay": null,
+                                "Level": null,
+                                "Position": null,
+                                "Sequence": 550
+                            }
                         }
                     }
                 ]

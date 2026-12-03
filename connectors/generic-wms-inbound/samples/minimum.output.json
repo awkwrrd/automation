@@ -1,7 +1,10 @@
 {
   "MessageMetadata": {
     "CorrelationId": "ORD000003",
-    "MessageTimestamp": "2026-12-03T20:59:06Z"
+    "MessageTimestamp": "2026-12-03T20:59:06Z",
+    "SourceSystem": "GenericWMS",
+    "SourceEvent": "wave.released",
+    "IsTest": false
   },
   "Task": {
     "ExternalId": "ORD000003",
