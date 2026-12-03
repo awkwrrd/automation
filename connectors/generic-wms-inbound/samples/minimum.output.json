@@ -1,23 +1,25 @@
 {
-  "correlation_id": "ORD000003",
   "MessageMetadata": {
-    "MessageType": "GenericWmsGoodsOutOrder",
     "CorrelationId": "ORD000003",
-    "SourceSystem": "GenericWMS",
-    "SourceEvent": "wave.released",
-    "IsTest": false
+    "MessageTimestamp": "2026-12-03T20:59:06Z"
   },
-  "Order": {
-    "OrderNumber": "ORD000003",
-    "Lines": [
+  "Task": {
+    "ExternalId": "ORD000003",
+    "TaskType": "PICK",
+    "Characteristics": {
+      "ContainerType": "DEFAULT",
+      "DueDate": "2026-12-03T20:59:06Z",
+      "OrderCategory": "STANDARD",
+      "Priority": "5"
+    },
+    "WorkItems": [
       {
-        "Sku": "KDX-PORSCHE-BLU-001",
-        "Tasks": [
-          {
-            "TaskId": 33,
-            "Quantity": 1
-          }
-        ]
+        "ExternalId": "33",
+        "WorkType": "PICK",
+        "Characteristics": {
+          "Sku": "KDX-PORSCHE-BLU-001",
+          "Quantity": "1"
+        }
       }
     ]
   }

@@ -10,7 +10,7 @@ Ingests **order messages** from the Generic WMS (per-order format, `Event` = `wa
 | HTTP-in endpoint | `POST /api/poc/generic-wms/events` |
 | Request schema | `schemas/GenericWmsOrderMessage.jtd.json` |
 | Mapping | `mapping.jsonata` (plain JSONata: no comments, backticks or `${`, so it also works pasted inside a JavaScript template string) |
-| Output signal / schema | `GenericWmsGoodsOutOrder` / `schemas/GenericWmsGoodsOutOrder.jtd.json` |
+| Output signal / schema | `GenericWmsGoodsOutOrder` / `schemas/GenericWmsGoodsOutOrder.jtd.json` (the internal domain model's task JTD) |
 | Correlation | `OrderNumber` (`received_http_request_body.OrderNumber`) |
 
 ## Samples
@@ -26,18 +26,33 @@ If you change the mapping, regenerate the outputs.
 
 ## Required vs optional (request)
 
-Required: the **minimum for an order to succeed end to end** (routed, picked, confirmed back to the WMS):
-`Event`, `OrderNumber`, `Lines[].Sku`, `Lines[].Tasks[].TaskId` and `Lines[].Tasks[].Quantity`.
-Everything else is optional and may be `null`. The WMS always sends every field, so optional fields simply pass
-through when present (missing ones are left out of the output). Unknown extra fields are allowed.
+Required: `Event`, `OccurredAt`, `OrderNumber`, `Lines[].Sku`, `Lines[].Tasks[].TaskId` and
+`Lines[].Tasks[].Quantity`: the minimum for an order to be routed, picked and confirmed back to the WMS, plus
+`OccurredAt` because the domain model requires a `DueDate`. Everything else is optional and may be `null`.
+Unknown extra fields are allowed.
 
-## Output shape
+## Mapping to the internal domain model
 
-- `correlation_id` and `MessageMetadata.CorrelationId` = the WMS `OrderNumber`. Outbound `signal_to_http`
-  connectors read `MessageMetadata.CorrelationId`.
-- `MessageMetadata`: `MessageType` (`GenericWmsGoodsOutOrder`), `SourceSystem` (`GenericWMS`), `SourceEvent`
-  (the WMS `Event`), `SourceMessageId` (the WMS `DeliveryId`, for de-duplication), `IsTest` (false unless the WMS
-  sent `IsTest: true`), `Timestamp` (the WMS `OccurredAt`).
-- `Order`: the WMS order fields under the same names. `Lines[].Quantity` becomes `QuantityOrdered`.
-  `Tasks[].TaskId` is what a return path uses to confirm picks back to the WMS.
-- `Callbacks.ConfirmTasksUrl`: the WMS confirmation URL, when the WMS sent one.
+One WMS order becomes one domain **Task**; every WMS pick task (`Lines[].Tasks[]`) becomes one **WorkItem**.
+
+| Domain field | From the WMS message |
+|---|---|
+| `MessageMetadata.CorrelationId` | `OrderNumber` |
+| `MessageMetadata.MessageTimestamp` | `OccurredAt` |
+| `Task.ExternalId` | `OrderNumber` |
+| `Task.TaskType` | `"PICK"` (constant) |
+| `Task.Characteristics.ContainerType` | `"DEFAULT"` (constant: the WMS has no container type; replace as needed) |
+| `Task.Characteristics.DueDate` | `RequestedShipDate` at `T00:00:00Z`, otherwise `OccurredAt` |
+| `Task.Characteristics.OrderCategory` | `Category`, default `"STANDARD"` |
+| `Task.Characteristics.Priority` | `Priority` as text, default `"5"` |
+| `Task.Characteristics.Instructions` | `Notes` |
+| `Task.WorkItems[].ExternalId` | `Lines[].Tasks[].TaskId` as text: quote it when confirming picks back to the WMS |
+| `Task.WorkItems[].WorkType` | `Lines[].Tasks[].TaskType` (default `"PICK"`) |
+| `…WorkItems[].Characteristics.Sku` | `Lines[].Sku` |
+| `…WorkItems[].Characteristics.Quantity` | `Lines[].Tasks[].Quantity` as text |
+| `…WorkItems[].Characteristics.Lot` | `Lines[].Tasks[].LotNumber` |
+| `…WorkItems[].Characteristics.UnitType` | `Lines[].UnitType` |
+| `…WorkItems[].Characteristics.SequenceNumber` | `Lines[].LineNumber` as text |
+
+Lines whose items are picked elsewhere (no tasks for this endpoint) produce no work items. WMS fields with no
+place in the domain model (customer, ship-to, locations, weights …) are not carried over.

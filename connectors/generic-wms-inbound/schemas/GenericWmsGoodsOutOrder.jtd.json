@@ -1,304 +1,67 @@
 {
-  "definitions": {
-    "location": {
-      "properties": {
-        "Code": {
-          "type": "string"
-        }
-      },
-      "optionalProperties": {
-        "Zone": {
-          "type": "string",
-          "nullable": true
-        },
-        "Type": {
-          "type": "string",
-          "nullable": true
-        },
-        "Aisle": {
-          "type": "string",
-          "nullable": true
-        },
-        "Bay": {
-          "type": "string",
-          "nullable": true
-        },
-        "Level": {
-          "type": "string",
-          "nullable": true
-        },
-        "Position": {
-          "type": "string",
-          "nullable": true
-        },
-        "Sequence": {
-          "type": "int32",
-          "nullable": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "task": {
-      "properties": {
-        "TaskId": {
-          "type": "int32"
-        },
-        "Quantity": {
-          "type": "int32"
-        }
-      },
-      "optionalProperties": {
-        "TaskType": {
-          "type": "string",
-          "nullable": true
-        },
-        "LotNumber": {
-          "type": "string",
-          "nullable": true
-        },
-        "Priority": {
-          "type": "int32",
-          "nullable": true
-        },
-        "FromLocation": {
-          "ref": "location",
-          "nullable": true
-        },
-        "ToLocation": {
-          "ref": "location",
-          "nullable": true
-        }
-      },
-      "additionalProperties": true
-    },
-    "line": {
-      "properties": {
-        "Sku": {
-          "type": "string"
-        },
-        "Tasks": {
-          "elements": {
-            "ref": "task"
-          }
-        }
-      },
-      "optionalProperties": {
-        "LineNumber": {
-          "type": "int32",
-          "nullable": true
-        },
-        "ExternalLineId": {
-          "type": "string",
-          "nullable": true
-        },
-        "Description": {
-          "type": "string",
-          "nullable": true
-        },
-        "Barcode": {
-          "type": "string",
-          "nullable": true
-        },
-        "UnitOfMeasure": {
-          "type": "string",
-          "nullable": true
-        },
-        "UnitType": {
-          "type": "string",
-          "nullable": true
-        },
-        "Weight": {
-          "type": "float64",
-          "nullable": true
-        },
-        "WeightUnit": {
-          "type": "string",
-          "nullable": true
-        },
-        "Length": {
-          "type": "float64",
-          "nullable": true
-        },
-        "Width": {
-          "type": "float64",
-          "nullable": true
-        },
-        "Height": {
-          "type": "float64",
-          "nullable": true
-        },
-        "DimensionUnit": {
-          "type": "string",
-          "nullable": true
-        },
-        "LotTracked": {
-          "type": "boolean",
-          "nullable": true
-        },
-        "QuantityToPick": {
-          "type": "int32",
-          "nullable": true
-        },
-        "QuantityOrdered": {
-          "type": "int32",
-          "nullable": true
-        }
-      },
-      "additionalProperties": true
-    }
-  },
+  "additionalProperties": true,
   "properties": {
-    "correlation_id": {
-      "type": "string"
-    },
     "MessageMetadata": {
-      "properties": {
-        "MessageType": {
-          "type": "string"
-        },
-        "CorrelationId": {
-          "type": "string"
-        },
-        "SourceSystem": {
-          "type": "string"
-        },
-        "SourceEvent": {
-          "type": "string"
-        },
-        "IsTest": {
-          "type": "boolean"
-        }
-      },
       "additionalProperties": true,
       "optionalProperties": {
-        "SourceMessageId": {
-          "type": "string",
-          "nullable": true
-        },
-        "Timestamp": {
-          "type": "timestamp",
-          "nullable": true
-        }
+        "MessageTimestamp": { "nullable": true, "type": "timestamp" }
+      },
+      "properties": {
+        "CorrelationId": { "type": "string" }
       }
     },
-    "Order": {
+    "Task": {
+      "additionalProperties": true,
+      "optionalProperties": {
+        "TaskStatus": { "nullable": true, "type": "string" }
+      },
       "properties": {
-        "OrderNumber": {
-          "type": "string"
+        "Characteristics": {
+          "additionalProperties": true,
+          "optionalProperties": {
+            "ContainerAssociation": { "nullable": true, "type": "string" },
+            "Instructions": { "nullable": true, "type": "string" },
+            "PrintContainerBarcode": { "nullable": true, "type": "string" },
+            "ShipmentId": { "nullable": true, "type": "string" }
+          },
+          "properties": {
+            "ContainerType": { "type": "string" },
+            "DueDate": { "type": "timestamp" },
+            "OrderCategory": { "type": "string" },
+            "Priority": { "type": "string" }
+          }
         },
-        "Lines": {
+        "ExternalId": { "type": "string" },
+        "TaskType": { "type": "string" },
+        "WorkItems": {
           "elements": {
-            "ref": "line"
+            "additionalProperties": true,
+            "optionalProperties": {
+              "SourcePayloadOutputContent": { "nullable": true, "type": "string" },
+              "SourcePayloadType": { "nullable": true, "type": "string" },
+              "WorkStatus": { "nullable": true, "type": "string" }
+            },
+            "properties": {
+              "Characteristics": {
+                "additionalProperties": true,
+                "optionalProperties": {
+                  "Instructions": { "nullable": true, "type": "string" },
+                  "Lot": { "nullable": true, "type": "string" },
+                  "PrintScope": { "nullable": true, "type": "string" },
+                  "PrintStrategy": { "nullable": true, "type": "string" },
+                  "PrinterType": { "nullable": true, "type": "string" },
+                  "Quantity": { "nullable": true, "type": "string" },
+                  "SequenceNumber": { "nullable": true, "type": "string" },
+                  "Sku": { "nullable": true, "type": "string" },
+                  "UnitType": { "nullable": true, "type": "string" }
+                }
+              },
+              "ExternalId": { "type": "string" },
+              "WorkType": { "type": "string" }
+            }
           }
         }
-      },
-      "optionalProperties": {
-        "Warehouse": {
-          "type": "string",
-          "nullable": true
-        },
-        "WaveNumber": {
-          "type": "string",
-          "nullable": true
-        },
-        "OrderId": {
-          "type": "int32",
-          "nullable": true
-        },
-        "ExternalOrderId": {
-          "type": "string",
-          "nullable": true
-        },
-        "Channel": {
-          "type": "string",
-          "nullable": true
-        },
-        "Category": {
-          "type": "string",
-          "nullable": true
-        },
-        "Priority": {
-          "type": "int32",
-          "nullable": true
-        },
-        "ShipMethod": {
-          "type": "string",
-          "nullable": true
-        },
-        "RequestedShipDate": {
-          "type": "string",
-          "nullable": true
-        },
-        "Customer": {
-          "optionalProperties": {
-            "Name": {
-              "type": "string",
-              "nullable": true
-            },
-            "Email": {
-              "type": "string",
-              "nullable": true
-            },
-            "Phone": {
-              "type": "string",
-              "nullable": true
-            }
-          },
-          "additionalProperties": true,
-          "nullable": true
-        },
-        "ShipTo": {
-          "optionalProperties": {
-            "Name": {
-              "type": "string",
-              "nullable": true
-            },
-            "Address1": {
-              "type": "string",
-              "nullable": true
-            },
-            "Address2": {
-              "type": "string",
-              "nullable": true
-            },
-            "City": {
-              "type": "string",
-              "nullable": true
-            },
-            "State": {
-              "type": "string",
-              "nullable": true
-            },
-            "PostalCode": {
-              "type": "string",
-              "nullable": true
-            },
-            "Country": {
-              "type": "string",
-              "nullable": true
-            }
-          },
-          "additionalProperties": true,
-          "nullable": true
-        },
-        "Notes": {
-          "type": "string",
-          "nullable": true
-        }
-      },
-      "additionalProperties": true
+      }
     }
-  },
-  "optionalProperties": {
-    "Callbacks": {
-      "optionalProperties": {
-        "ConfirmTasksUrl": {
-          "type": "string",
-          "nullable": true
-        }
-      },
-      "additionalProperties": true
-    }
-  },
-  "additionalProperties": true
+  }
 }

@@ -23,12 +23,14 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         Given the "GenericWmsInbound" SOFTBOT is deployed on the SBP
 
 
+
     @jtd
     Scenario: Minimum required fields
         When the SOFTBOT receives a "POST" request on the endpoint "/api/poc/generic-wms/events" with a body matching the "GenericWmsOrderMessage" schema and the fields:
         """
         {
             "Event": "wave.released",
+            "OccurredAt": "2026-12-03T20:59:06Z",
             "OrderNumber": "ORD000003",
             "Lines": [
                 {
@@ -46,25 +48,27 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         Then the SOFTBOT publishes a "GenericWmsGoodsOutOrder" event on the SOFTBOT Platform with a body matching the "GenericWmsGoodsOutOrder" schema and the fields:
         """
         {
-            "correlation_id": "ORD000003",
             "MessageMetadata": {
-                "MessageType": "GenericWmsGoodsOutOrder",
                 "CorrelationId": "ORD000003",
-                "SourceSystem": "GenericWMS",
-                "SourceEvent": "wave.released",
-                "IsTest": false
+                "MessageTimestamp": "2026-12-03T20:59:06Z"
             },
-            "Order": {
-                "OrderNumber": "ORD000003",
-                "Lines": [
+            "Task": {
+                "ExternalId": "ORD000003",
+                "TaskType": "PICK",
+                "Characteristics": {
+                    "ContainerType": "DEFAULT",
+                    "DueDate": "2026-12-03T20:59:06Z",
+                    "OrderCategory": "STANDARD",
+                    "Priority": "5"
+                },
+                "WorkItems": [
                     {
-                        "Sku": "KDX-PORSCHE-BLU-001",
-                        "Tasks": [
-                            {
-                                "TaskId": 33,
-                                "Quantity": 1
-                            }
-                        ]
+                        "ExternalId": "33",
+                        "WorkType": "PICK",
+                        "Characteristics": {
+                            "Sku": "KDX-PORSCHE-BLU-001",
+                            "Quantity": "1"
+                        }
                     }
                 ]
             }
@@ -212,141 +216,44 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
         Then the SOFTBOT publishes a "GenericWmsGoodsOutOrder" event on the SOFTBOT Platform with a body matching the "GenericWmsGoodsOutOrder" schema and the fields:
         """
         {
-            "correlation_id": "ORD000006",
             "MessageMetadata": {
-                "MessageType": "GenericWmsGoodsOutOrder",
                 "CorrelationId": "ORD000006",
-                "SourceSystem": "GenericWMS",
-                "SourceEvent": "wave.released",
-                "SourceMessageId": "1",
-                "IsTest": false,
-                "Timestamp": "2026-12-03T20:36:12.245595Z"
+                "MessageTimestamp": "2026-12-03T20:36:12.245595Z"
             },
-            "Order": {
-                "OrderNumber": "ORD000006",
-                "OrderId": 6,
-                "ExternalOrderId": "#1042",
-                "WaveNumber": "WAV000001",
-                "Warehouse": "DC1",
-                "Channel": "SHOPIFY",
-                "Category": "CONSOLIDATION",
-                "Priority": 5,
-                "ShipMethod": "UPS Ground",
-                "RequestedShipDate": "2026-12-05",
-                "Customer": {
-                    "Name": "Riley Buyer",
-                    "Email": "riley@example.com",
-                    "Phone": "+1-937-555-0100"
+            "Task": {
+                "ExternalId": "ORD000006",
+                "TaskType": "PICK",
+                "Characteristics": {
+                    "ContainerType": "DEFAULT",
+                    "DueDate": "2026-12-05T00:00:00Z",
+                    "OrderCategory": "CONSOLIDATION",
+                    "Priority": "5",
+                    "Instructions": "Leave at the side door"
                 },
-                "ShipTo": {
-                    "Name": "Riley Buyer",
-                    "Address1": "5 Elm St",
-                    "Address2": "Suite 200",
-                    "City": "Dayton",
-                    "State": "OH",
-                    "PostalCode": "45402",
-                    "Country": "US"
-                },
-                "Notes": "Leave at the side door",
-                "Lines": [
+                "WorkItems": [
                     {
-                        "LineNumber": 1,
-                        "ExternalLineId": "gid://shopify/LineItem/10421",
-                        "Sku": "TS-BLK-S",
-                        "Description": "Classic Tee - Black / S",
-                        "Barcode": "001077351355",
-                        "UnitOfMeasure": "EA",
-                        "UnitType": "LINEAR",
-                        "LotTracked": false,
-                        "Weight": 0.4,
-                        "WeightUnit": "lb",
-                        "Length": 12,
-                        "Width": 1,
-                        "Height": 0.2,
-                        "DimensionUnit": "in",
-                        "QuantityOrdered": 2,
-                        "QuantityToPick": 2,
-                        "Tasks": [
-                            {
-                                "TaskId": 17,
-                                "TaskType": "PICK",
-                                "Quantity": 2,
-                                "LotNumber": null,
-                                "Priority": 5,
-                                "FromLocation": {
-                                    "Code": "A-01-01",
-                                    "Zone": "FWD",
-                                    "Type": "BIN",
-                                    "Aisle": "A",
-                                    "Bay": "01",
-                                    "Level": "01",
-                                    "Position": null,
-                                    "Sequence": 30
-                                },
-                                "ToLocation": {
-                                    "Code": "STAGE-01",
-                                    "Zone": "SHP",
-                                    "Type": "STAGING",
-                                    "Aisle": null,
-                                    "Bay": null,
-                                    "Level": null,
-                                    "Position": null,
-                                    "Sequence": 550
-                                }
-                            }
-                        ]
+                        "ExternalId": "17",
+                        "WorkType": "PICK",
+                        "Characteristics": {
+                            "Sku": "TS-BLK-S",
+                            "Quantity": "2",
+                            "Lot": null,
+                            "UnitType": "LINEAR",
+                            "SequenceNumber": "1"
+                        }
                     },
                     {
-                        "LineNumber": 2,
-                        "ExternalLineId": "gid://shopify/LineItem/10422",
-                        "Sku": "MUG-12OZ",
-                        "Description": "Ceramic Mug 12oz",
-                        "Barcode": "000511466046",
-                        "UnitOfMeasure": "EA",
-                        "UnitType": "EACH",
-                        "LotTracked": true,
-                        "Weight": 0.9,
-                        "WeightUnit": "lb",
-                        "Length": 5,
-                        "Width": 4,
-                        "Height": 4.5,
-                        "DimensionUnit": "in",
-                        "QuantityOrdered": 1,
-                        "QuantityToPick": 1,
-                        "Tasks": [
-                            {
-                                "TaskId": 18,
-                                "TaskType": "PICK",
-                                "Quantity": 1,
-                                "LotNumber": "LOT-2611",
-                                "Priority": 5,
-                                "FromLocation": {
-                                    "Code": "A-03-03",
-                                    "Zone": "FWD",
-                                    "Type": "BIN",
-                                    "Aisle": "A",
-                                    "Bay": "03",
-                                    "Level": "03",
-                                    "Position": null,
-                                    "Sequence": 110
-                                },
-                                "ToLocation": {
-                                    "Code": "STAGE-01",
-                                    "Zone": "SHP",
-                                    "Type": "STAGING",
-                                    "Aisle": null,
-                                    "Bay": null,
-                                    "Level": null,
-                                    "Position": null,
-                                    "Sequence": 550
-                                }
-                            }
-                        ]
+                        "ExternalId": "18",
+                        "WorkType": "PICK",
+                        "Characteristics": {
+                            "Sku": "MUG-12OZ",
+                            "Quantity": "1",
+                            "Lot": "LOT-2611",
+                            "UnitType": "EACH",
+                            "SequenceNumber": "2"
+                        }
                     }
                 ]
-            },
-            "Callbacks": {
-                "ConfirmTasksUrl": "https://wms.example.com/api/automation/confirmations"
             }
         }
         """

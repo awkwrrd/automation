@@ -1,55 +1,31 @@
 {
-  "correlation_id": OrderNumber,
   "MessageMetadata": {
-    "MessageType": "GenericWmsGoodsOutOrder",
     "CorrelationId": OrderNumber,
-    "SourceSystem": "GenericWMS",
-    "SourceEvent": Event,
-    "SourceMessageId": $string(DeliveryId),
-    "IsTest": IsTest = true,
-    "Timestamp": OccurredAt
+    "MessageTimestamp": OccurredAt
   },
-  "Order": {
-    "OrderNumber": OrderNumber,
-    "OrderId": OrderId,
-    "ExternalOrderId": ExternalOrderId,
-    "WaveNumber": WaveNumber,
-    "Warehouse": Warehouse,
-    "Channel": Channel,
-    "Category": Category,
-    "Priority": Priority,
-    "ShipMethod": ShipMethod,
-    "RequestedShipDate": RequestedShipDate,
-    "Customer": Customer,
-    "ShipTo": ShipTo,
-    "Notes": Notes,
-    "Lines": [Lines.{
-      "LineNumber": LineNumber,
-      "ExternalLineId": ExternalLineId,
-      "Sku": Sku,
-      "Description": Description,
-      "Barcode": Barcode,
-      "UnitOfMeasure": UnitOfMeasure,
-      "UnitType": UnitType,
-      "LotTracked": LotTracked,
-      "Weight": Weight,
-      "WeightUnit": WeightUnit,
-      "Length": Length,
-      "Width": Width,
-      "Height": Height,
-      "DimensionUnit": DimensionUnit,
-      "QuantityOrdered": Quantity,
-      "QuantityToPick": QuantityToPick,
-      "Tasks": [Tasks.{
-        "TaskId": TaskId,
-        "TaskType": TaskType,
-        "Quantity": Quantity,
-        "LotNumber": LotNumber,
-        "Priority": Priority,
-        "FromLocation": FromLocation,
-        "ToLocation": ToLocation
-      }]
-    }]
-  },
-  "Callbacks": Callbacks ? { "ConfirmTasksUrl": Callbacks.ConfirmTasks }
+  "Task": {
+    "ExternalId": OrderNumber,
+    "TaskType": "PICK",
+    "Characteristics": {
+      "ContainerType": "DEFAULT",
+      "DueDate": RequestedShipDate ? RequestedShipDate & "T00:00:00Z" : OccurredAt,
+      "OrderCategory": Category ? Category : "STANDARD",
+      "Priority": $string(Priority ? Priority : 5),
+      "Instructions": Notes
+    },
+    "WorkItems": [Lines.(
+      $line := $;
+      Tasks.{
+        "ExternalId": $string(TaskId),
+        "WorkType": TaskType ? TaskType : "PICK",
+        "Characteristics": {
+          "Sku": $line.Sku,
+          "Quantity": $string(Quantity),
+          "Lot": LotNumber,
+          "UnitType": $line.UnitType,
+          "SequenceNumber": $exists($line.LineNumber) ? $string($line.LineNumber)
+        }
+      }
+    )]
+  }
 }

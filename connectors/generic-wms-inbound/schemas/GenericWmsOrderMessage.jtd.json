@@ -158,6 +158,9 @@
       "elements": {
         "ref": "line"
       }
+    },
+    "OccurredAt": {
+      "type": "timestamp"
     }
   },
   "optionalProperties": {
@@ -273,10 +276,6 @@
     },
     "DeliveryId": {
       "type": "int32",
-      "nullable": true
-    },
-    "OccurredAt": {
-      "type": "timestamp",
       "nullable": true
     }
   },
