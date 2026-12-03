@@ -1,6 +1,3 @@
-/* GenericWmsInbound: Generic WMS order message (Event = wave.released | order.released | test)
-   -> GenericWmsGoodsOutOrder signal.
-   Field names follow the WMS message. Optional fields that are missing from the input are left out of the output. */
 {
   "correlation_id": OrderNumber,
   "MessageMetadata": {
