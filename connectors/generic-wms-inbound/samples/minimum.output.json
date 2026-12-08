@@ -21,7 +21,8 @@
         "WorkType": "PICK",
         "Characteristics": {
           "Sku": "KDX-PORSCHE-BLU-001",
-          "Quantity": "1"
+          "Quantity": "1",
+          "UnitType": "EACH"
         }
       }
     ]

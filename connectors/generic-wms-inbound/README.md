@@ -51,7 +51,7 @@ One WMS order becomes one domain **Task**; every WMS pick task (`Lines[].Tasks[]
 | `…WorkItems[].Characteristics.Sku` | `Lines[].Sku` |
 | `…WorkItems[].Characteristics.Quantity` | `Lines[].Tasks[].Quantity` as text |
 | `…WorkItems[].Characteristics.Lot` | `Lines[].Tasks[].LotNumber` |
-| `…WorkItems[].Characteristics.UnitType` | `Lines[].UnitType` |
+| `…WorkItems[].Characteristics.UnitType` | `Lines[].UnitType`, default `"EACH"` when null or missing |
 | `…WorkItems[].Characteristics.SequenceNumber` | `Lines[].LineNumber` as text |
 
 Lines whose items are picked elsewhere (no tasks for this endpoint) produce no work items.
@@ -64,3 +64,11 @@ properties at every level), keeping WMS names and types:
 | `SourceSystem` (`"GenericWMS"`), `SourceEvent` (`Event`), `SourceMessageId` (`DeliveryId` as text), `SchemaVersion`, `IsTest`, `ConfirmTasksUrl` (`Callbacks.ConfirmTasks`) | `MessageMetadata` |
 | `OrderId`, `ExternalOrderId`, `WaveNumber`, `Warehouse`, `Channel`, `ShipMethod`, `RequestedShipDate`, `Customer`, `ShipTo` | `Task.Characteristics` |
 | `LineNumber`, `ExternalLineId`, `Description`, `Barcode`, `UnitOfMeasure`, `Weight`, `WeightUnit`, `Length`, `Width`, `Height`, `DimensionUnit`, `LotTracked`, `QuantityOrdered` (line `Quantity`), `QuantityToPick`, `TaskPriority` (task `Priority`), `FromLocation`, `ToLocation` | `Task.WorkItems[].Characteristics` |
+
+## Platform notes
+
+- **Whole numbers are rounded before they become text** (`$string($round(x))`): task id, quantity, priority,
+  line number, delivery id. Some JSONata engines (e.g. on the SBP) parse JSON numbers as decimals and would
+  otherwise produce `"33.0"`, which breaks lookups such as confirming task `33` back to the WMS.
+- **Code-like fields never come out null**: `OrderCategory` (`STANDARD`), `Priority` (`"5"`), `UnitType`
+  (`EACH`) and `WorkType` (`PICK`) get defaults, so downstream enum/code lookups can't fault on null.

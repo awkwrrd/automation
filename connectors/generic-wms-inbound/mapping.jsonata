@@ -5,7 +5,7 @@ $string(
       "MessageTimestamp": OccurredAt,
       "SourceSystem": "GenericWMS",
       "SourceEvent": Event,
-      "SourceMessageId": $exists(DeliveryId) ? $string(DeliveryId),
+      "SourceMessageId": $exists(DeliveryId) ? $string($round(DeliveryId)),
       "SchemaVersion": SchemaVersion,
       "IsTest": IsTest = true,
       "ConfirmTasksUrl": Callbacks.ConfirmTasks
@@ -17,7 +17,7 @@ $string(
         "ContainerType": "DEFAULT",
         "DueDate": RequestedShipDate ? RequestedShipDate & "T00:00:00Z" : OccurredAt,
         "OrderCategory": Category ? Category : "STANDARD",
-        "Priority": $string(Priority ? Priority : 5),
+        "Priority": $string($round(Priority ? Priority : 5)),
         "Instructions": Notes,
         "OrderId": OrderId,
         "ExternalOrderId": ExternalOrderId,
@@ -32,14 +32,14 @@ $string(
       "WorkItems": [Lines.(
         $line := $;
         Tasks.{
-          "ExternalId": $string(TaskId),
+          "ExternalId": $string($round(TaskId)),
           "WorkType": TaskType ? TaskType : "PICK",
           "Characteristics": {
             "Sku": $line.Sku,
-            "Quantity": $string(Quantity),
+            "Quantity": $string($round(Quantity)),
             "Lot": LotNumber,
-            "UnitType": $line.UnitType,
-            "SequenceNumber": $exists($line.LineNumber) ? $string($line.LineNumber),
+            "UnitType": $line.UnitType ? $line.UnitType : "EACH",
+            "SequenceNumber": $exists($line.LineNumber) ? $string($round($line.LineNumber)),
             "LineNumber": $line.LineNumber,
             "ExternalLineId": $line.ExternalLineId,
             "Description": $line.Description,

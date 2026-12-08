@@ -25,6 +25,7 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
 
 
 
+
     @jtd
     Scenario: Minimum required fields
         When the SOFTBOT receives a "POST" request on the endpoint "/api/poc/generic-wms/events" with a body matching the "GenericWmsOrderMessage" schema and the fields:
@@ -71,7 +72,8 @@ and publishes them as "GenericWmsGoodsOutOrder" signals.
                         "WorkType": "PICK",
                         "Characteristics": {
                             "Sku": "KDX-PORSCHE-BLU-001",
-                            "Quantity": "1"
+                            "Quantity": "1",
+                            "UnitType": "EACH"
                         }
                     }
                 ]
