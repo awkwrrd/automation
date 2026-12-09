@@ -25,6 +25,8 @@ services:
       WMS_SEED_DEMO_DATA: ${WMS_SEED_DEMO_DATA:-true}
       # Address external systems (e.g. SOFTBOT) use to reach the WMS; sent in event payloads
       WMS_PUBLIC_URL: ${WMS_PUBLIC_URL:-http://localhost:8000}
+      # Other web pages allowed to call the API from a browser (comma-separated), e.g. the SOFTBOT order tracker
+      WMS_CORS_ORIGINS: ${WMS_CORS_ORIGINS:-http://localhost:5173}
     # lets the container reach services on the host PC as http://host.docker.internal:<port>
     extra_hosts: ["host.docker.internal:host-gateway"]
   # Stand-in picking system (KFX / AutoStore) for proofs of concept: answers 200 to whatever the
