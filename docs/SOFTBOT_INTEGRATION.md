@@ -224,7 +224,7 @@ With *Message format = Per order*, every event is sent as one flat message **per
 - `Lines` always lists **every** line of the order. `Tasks` / `QuantityToPick` only cover work routed to
   this endpoint (lines picked by people elsewhere have `"Tasks": []`, `QuantityToPick: 0`).
 - `UnitType` comes from the item (*Items → Unit type*: EACH, LINEAR, …). `Category` comes from the order
-  (*New order → Category*: STANDARD, CONSOLIDATION, …).
+  (*New order → Category*: STANDARD, CONSOLIDATION, ROBOTIC_PICK, …).
 - `putaway.created` uses the same shape with `ReceiptNumber`, `Category: "PUTAWAY"` and one line per task.
 - `task.cancelled` uses the same shape (one message per order) with `Reason`, and each line's `Quantity`,
   `QuantityDone` and `Tasks: [{TaskId, TaskType}]`.
