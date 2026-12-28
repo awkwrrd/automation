@@ -633,7 +633,9 @@ class ConfirmationIn(BaseModel):
 
 
 class ConfirmationsIn(BaseModel):
-    confirmations: list[ConfirmationIn] = Field(min_length=1, max_length=500)
+    # An empty list is valid ("nothing to confirm"): automation may report an order or put-away where nothing
+    # was done (e.g. nothing put away), and that should not be an error.
+    confirmations: list[ConfirmationIn] = Field(default_factory=list, max_length=500)
 
 
 class ConfirmationResult(BaseModel):

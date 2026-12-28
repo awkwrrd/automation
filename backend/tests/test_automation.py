@@ -171,6 +171,9 @@ def test_confirm_with_api_key(client, admin, setup):
                            json={"confirmations": [{"task_id": t_full}]}))
     assert again[0]["ok"] is False and again[0]["status"] == "COMPLETE"   # idempotent-safe retry
 
+    # nothing to confirm (e.g. nothing put away) is not an error
+    assert ok(client.post("/api/automation/confirmations", headers=kh, json={"confirmations": []})) == []
+
     task = ok(client.get(f"/api/tasks/{t_full}", headers=admin))
     assert task["completed_by"] == "softbot"
     # operator-role key cannot reach admin endpoints

@@ -287,6 +287,10 @@ Response (one result per confirmation, applied independently):
 - `qty` omitted = the whole remaining quantity. For picks, less than remaining = **short pick**: the rest is
   un-reserved and the order can be re-allocated. Putaways and moves can be confirmed in several partial calls.
 - Re-sending a finished task returns `ok: false, status: "COMPLETE"`, so retrying a timed-out call is safe.
+- An empty list (`{"confirmations": []}`) is accepted and returns `[]`: "nothing to confirm", for example a
+  put-away where automation stored nothing. The tasks stay open.
+- A pick the automation cancelled is confirmed with `qty: 0` (as a short pick): the task closes and the
+  reservation is released, so the order can be re-allocated or handled by hand.
 - Picks must drop to a STAGING location. Once all picks are done the order is `PICKED` and appears in *Pack & Ship*.
 - All other APIs (inventory lookups, `GET /api/tasks?assigned_to=SOFTBOT&open_only=true` to reconcile, etc.)
   also accept the API key. Full interactive reference: `http://<wms>/docs`.
