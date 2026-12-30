@@ -56,6 +56,10 @@ export const api = {
   del: <T>(path: string) => request<T>("DELETE", path),
   download: async (path: string, filename: string) => {
     const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.detail ?? `Download failed (${res.status})`);
+    }
     const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

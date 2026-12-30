@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .db import Base, SessionLocal, add_missing_columns, engine
 from .errors import WMSError
-from .routers import auth, automation, config_routes, shopify, counts, dashboard, inbound, inventory, items, outbound, tasks
+from .routers import auth, automation, config_routes, shopify, counts, dashboard, data_transfer, inbound, inventory, items, outbound, tasks
 from .seed import seed
 from .services.dispatcher import dispatcher
 from .services.shopify import scheduler as shopify_scheduler
@@ -43,7 +43,8 @@ async def wms_error_handler(_: Request, exc: WMSError):
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 
-for r in (auth, automation, shopify, config_routes, items, inventory, inbound, outbound, tasks, counts, dashboard):
+for r in (auth, automation, shopify, config_routes, items, inventory, inbound, outbound, tasks, counts, dashboard,
+          data_transfer):
     app.include_router(r.router, prefix="/api")
 
 

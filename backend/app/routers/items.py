@@ -114,15 +114,21 @@ async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
         for b in ("lot_tracked", "active"):
             if b in data and data[b] is not None:
                 data[b] = str(data[b]).lower() in ("1", "true", "yes", "y")
-        try:
-            for dec in ("unit_cost", "price", "weight", "length", "width", "height"):
-                if data.get(dec) is not None:
+        bad = None
+        for dec in ("unit_cost", "price", "weight", "length", "width", "height"):
+            if data.get(dec) is not None:
+                try:
                     data[dec] = Decimal(str(data[dec]))
-            for i in ("reorder_point", "reorder_qty", "supplier_id", "default_location_id"):
-                if data.get(i) is not None:
+                except InvalidOperation:
+                    bad = bad or f"{dec} '{data[dec]}' is not a number"
+        for i in ("reorder_point", "reorder_qty", "supplier_id", "default_location_id"):
+            if data.get(i) is not None:
+                try:
                     data[i] = int(data[i])
-        except (InvalidOperation, ValueError) as e:
-            errors.append(f"row {n}: {e}")
+                except ValueError:
+                    bad = bad or f"{i} '{data[i]}' is not a whole number"
+        if bad:
+            errors.append(f"row {n}: {bad}")
             continue
         item = db.scalar(select(Item).where(Item.sku == data["sku"]))
         if item:

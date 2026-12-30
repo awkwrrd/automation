@@ -21,6 +21,7 @@ const I = {
   plug: "M7 2h2v4h2V2h2v4h1a1 1 0 011 1v3a5 5 0 01-4 4.9V18H9v-3.1A5 5 0 015 10V7a1 1 0 011-1h1z",
   msg: "M2 4h16v10H6l-4 4zm3 3v2h10V7zm0 3v2h7v-2z",
   bag: "M6 6V5a4 4 0 018 0v1h3l-1 12H4L3 6zm2 0h4V5a2 2 0 00-4 0zM7 9v2h2V9zm4 0v2h2V9z",
+  data: "M10 2c4.4 0 7 1.3 7 3v10c0 1.7-2.6 3-7 3s-7-1.3-7-3V5c0-1.7 2.6-3 7-3zm5 5.4C13.7 8 12 8.4 10 8.4S6.3 8 5 7.4V10c0 .5 1.8 1.4 5 1.4s5-.9 5-1.4zm0 5c-1.3.6-3 1-5 1s-3.7-.4-5-1V15c0 .5 1.8 1.4 5 1.4s5-.9 5-1.4z",
   users: "M7 9a3 3 0 110-6 3 3 0 010 6zm7 0a2.5 2.5 0 110-5 2.5 2.5 0 010 5zM1 16c0-3 3-5 6-5s6 2 6 5v1H1zm13-4c2.5 0 5 1.3 5 4v1h-4v-1c0-1.6-.4-2.8-1-4z",
 };
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden><path d={d} fill="currentColor" /></svg>;
@@ -50,6 +51,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: "/config/users", label: "Users", icon: I.users, role: "SUPERVISOR" },
     { to: "/config/integrations", label: "Integrations", icon: I.plug, role: "SUPERVISOR" },
     { to: "/config/messages", label: "Message Log", icon: I.msg, role: "SUPERVISOR" },
+    { to: "/config/data", label: "Export / Import Data", icon: I.data, role: "SUPERVISOR" },
   ] },
 ];
 
