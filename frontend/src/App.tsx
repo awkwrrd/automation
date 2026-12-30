@@ -26,6 +26,7 @@ import Users from "./pages/Users";
 import Integrations from "./pages/Integrations";
 import MessageLog from "./pages/MessageLog";
 import Shopify from "./pages/Shopify";
+import DataTransfer from "./pages/DataTransfer";
 
 export default function App() {
   const { user, ready } = useApp();
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="config/users" element={<Users />} />
         <Route path="config/integrations" element={<Integrations />} />
         <Route path="config/messages" element={<MessageLog />} />
+        <Route path="config/data" element={<DataTransfer />} />
         <Route path="shopify" element={<Shopify />} />
         <Route path="*" element={<div className="empty">Page not found</div>} />
       </Route>
