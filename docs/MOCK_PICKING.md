@@ -140,3 +140,10 @@ refuses it: the SBP answers 400, its run faults (correlation id = the order numb
 message FAILED with the SBP's answer. `GET /api/demo/bad-message/ORD000041` returns the problem, the message as sent
 and the corrected one; `POST /api/demo/bad-message/ORD000041/fix` sends the corrected message (same message, same
 delivery id). Kept in memory only (`backend/app/services/demo_faults.py`).
+
+## The WMS not taking updates (demo)
+
+`POST /api/demo/wms-down {"on": true}` makes `POST /api/automation/confirmations` answer **503** ("The WMS is not
+taking updates right now") until it is switched off again, as if Dockyard were down for the SOFTBOTs' updates. Used
+by the order tracker's "WMS can't take updates" demo; unlike pausing an API key, it needs no key name. Shown as
+`wms_down` in `GET /api/demo/status`. Kept in memory: a restart switches it off.

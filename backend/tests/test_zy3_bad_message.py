@@ -67,6 +67,16 @@ def test_only_armed_orders_and_unknown(client, admin, order_endpoint):
     assert client.post("/api/demo/bad-message/NOPE/fix", headers=admin).status_code == 404
 
 
+def test_wms_down_refuses_confirmations(client, admin, monkeypatch):
+    monkeypatch.setattr(settings, "demo_tools", True)
+    assert client.post("/api/demo/wms-down", headers=admin, json={"on": True}).json() == {"wms_down": True}
+    assert client.get("/api/demo/status", headers=admin).json()["wms_down"] is True
+    r = client.post("/api/automation/confirmations", headers=admin, json={"confirmations": []})
+    assert r.status_code == 503 and "not taking updates" in r.json()["detail"]
+    assert client.post("/api/demo/wms-down", headers=admin, json={"on": False}).json() == {"wms_down": False}
+    assert client.post("/api/automation/confirmations", headers=admin, json={"confirmations": []}).status_code == 200
+
+
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/bad-message", headers=admin, json={"order": "X"}).status_code == 404

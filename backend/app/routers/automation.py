@@ -289,6 +289,9 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
     """Bulk-confirm tasks done by automation (picks, putaways, moves).
     Each confirmation is applied independently; one failure does not undo the others.
     Re-sending an already-completed task returns ok=false with its status (safe to retry)."""
+    from ..services import demo_faults
+    if demo_faults.wms_down():   # demo tools only: "WMS can't take updates"
+        raise HTTPException(503, "The WMS is not taking updates right now (demo: WMS down)")
     results = []
     for c in body.confirmations:
         sp = db.begin_nested()
