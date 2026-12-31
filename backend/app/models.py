@@ -366,6 +366,10 @@ class InboundOrder(Base):
     # set when the picking system (e.g. KFX) did not take the receipt; cleared on re-send or confirmation
     exception: Mapped[str | None] = mapped_column(Text)
     exception_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # the picking system finished put-away tasks with less or more than sent (e.g. "Put away 3 of 5 ...: 2 left at
+    # the dock"), until someone clears it
+    putaway_issue: Mapped[str | None] = mapped_column(Text)
+    putaway_issue_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     warehouse: Mapped[Warehouse] = relationship()
     supplier: Mapped[Supplier | None] = relationship()

@@ -303,7 +303,7 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
                 if loc is None:
                     raise WMSError(f"Location {c.to_location_code} not found")
                 dest_id = loc.id
-            task_svc.complete(db, task, c.qty, user.username, dest_id)
+            task_svc.complete(db, task, c.qty, user.username, dest_id, close=c.close)
             exceptions.clear_for_task(db, task)  # the picking system has the work after all
             db.flush()
             sp.commit()

@@ -93,6 +93,17 @@ def cancel(inbound_id: int, db: Session = Depends(get_db)):
     return _with_totals(order)
 
 
+@router.post("/{inbound_id}/clear-putaway-issue", response_model=InboundOut,
+             dependencies=[Depends(require_role(Role.SUPERVISOR))])
+def clear_putaway_issue(inbound_id: int, db: Session = Depends(get_db)):
+    """Dismiss the 'put away less / more than sent' note once someone has dealt with it."""
+    r = get_or_404(db, InboundOrder, inbound_id, "Receipt")
+    r.putaway_issue = None
+    r.putaway_issue_at = None
+    db.flush()
+    return get_inbound(inbound_id, db)
+
+
 @router.post("/{inbound_id}/clear-exception", response_model=InboundOut,
              dependencies=[Depends(require_role(Role.SUPERVISOR))])
 def clear_inbound_exception(inbound_id: int, db: Session = Depends(get_db)):

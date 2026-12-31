@@ -294,6 +294,8 @@ class InboundSummary(ORM):
     qty_received: int = 0
     exception: str | None = None
     exception_at: datetime | None = None
+    putaway_issue: str | None = None
+    putaway_issue_at: datetime | None = None
 
 
 class InboundOut(InboundSummary):
@@ -633,7 +635,10 @@ class ApiKeyCreated(ApiKeyOut):
 
 class ConfirmationIn(BaseModel):
     task_id: int
-    qty: int | None = Field(None, description="Quantity done; omit for the full remaining qty. Less than remaining on a pick = short pick")
+    qty: int | None = Field(None, ge=0, description="Quantity done; omit for the full remaining qty. Less than remaining on a pick = short pick")
+    close: bool = Field(False, description="The automation is done with this put-away task: close it with whatever qty it "
+                        "put away, even 0 or more than sent. Less: the rest stays where it was (the dock) and the receipt "
+                        "is flagged. More: the extra units are added to stock at the destination and the receipt is flagged.")
     to_location_code: str | None = None
     to_location_id: int | None = None
     notes: str | None = None
