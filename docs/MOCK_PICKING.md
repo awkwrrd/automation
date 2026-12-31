@@ -147,3 +147,12 @@ delivery id). Kept in memory only (`backend/app/services/demo_faults.py`).
 taking updates right now") until it is switched off again, as if Dockyard were down for the SOFTBOTs' updates. Used
 by the order tracker's "WMS can't take updates" demo; unlike pausing an API key, it needs no key name. Shown as
 `wms_down` in `GET /api/demo/status`. Kept in memory: a restart switches it off.
+
+## Restocking after demos
+
+Demo orders are never packed or shipped, so their picked stock stays reserved in staging and the pickable stock runs
+out after a few demos: waves are then created but stay NEW (nothing can be allocated, so nothing is released or sent).
+`POST /api/demo/restock {"warehouse_id": 1, "minimum": 10, "top_up_to": 40}` tops up every active item whose pickable
+available quantity is below `minimum` to `top_up_to`, as a `DEMO_RESTOCK` adjustment (Transaction History shows it)
+at the item's default location, or a pickable location already holding it, or the first pickable bin. The order
+tracker's demos call it before every wave.

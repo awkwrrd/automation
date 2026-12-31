@@ -77,6 +77,22 @@ def test_wms_down_refuses_confirmations(client, admin, monkeypatch):
     assert client.post("/api/automation/confirmations", headers=admin, json={"confirmations": []}).status_code == 200
 
 
+def test_restock_tops_up_pickable_stock(client, admin, monkeypatch):
+    monkeypatch.setattr(settings, "demo_tools", True)
+    r = client.post("/api/demo/restock", headers=admin, json={"warehouse_id": 1, "minimum": 500, "top_up_to": 600}).json()
+    assert r["items"] > 0 and all(x["qty"] > 0 for x in r["restocked"])
+    # every item now has at least 500 pickable: a big order releases
+    item = client.get("/api/items?active=true&limit=1000", headers=admin).json()["items"][0]
+    o = client.post("/api/orders", headers=admin, json={"warehouse_id": 1, "lines": [{"item_id": item["id"], "qty_ordered": 450}]}).json()
+    rel = client.post(f"/api/orders/{o['id']}/release", headers=admin)
+    assert rel.status_code == 200 and rel.json()["status"] == "RELEASED", rel.text
+    again = client.post("/api/demo/restock", headers=admin, json={"warehouse_id": 1, "minimum": 10, "top_up_to": 40}).json()
+    assert all(x["sku"] != item["sku"] for x in again["restocked"])   # still well above the minimum
+    txns = client.get(f"/api/inventory/transactions?item_id={item['id']}&limit=20", headers=admin).json()["items"]
+    assert any(t.get("reason_code") == "DEMO_RESTOCK" for t in txns)
+    client.post(f"/api/orders/{o['id']}/cancel", headers=admin)
+
+
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/bad-message", headers=admin, json={"order": "X"}).status_code == 404
