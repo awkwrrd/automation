@@ -3,7 +3,7 @@ import json
 import secrets
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -285,7 +285,8 @@ def revoke_key(key_id: int, db: Session = Depends(get_db)):
 
 # ------------------------------------------------------------------ inbound: task confirmations
 @router.post("/confirmations", response_model=list[ConfirmationResult])
-def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: User = Depends(current_user),
+                  x_api_key: str | None = Header(default=None)):
     """Bulk-confirm tasks done by automation (picks, putaways, moves).
     Each confirmation is applied independently; one failure does not undo the others.
     Re-sending an already-completed task returns ok=false with its status and duplicate=true (safe to retry); so does
@@ -294,6 +295,7 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
     from ..services import demo_faults
     if demo_faults.wms_down():   # demo tools only: "WMS can't take updates"
         raise HTTPException(503, "The WMS is not taking updates right now (demo: WMS down)")
+    demo_faults.note_confirming_key(x_api_key)
     results = []
     for c in body.confirmations:
         sp = db.begin_nested()

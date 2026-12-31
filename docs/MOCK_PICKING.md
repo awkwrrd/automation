@@ -148,6 +148,14 @@ taking updates right now") until it is switched off again, as if Dockyard were d
 by the order tracker's "WMS can't take updates" demo; unlike pausing an API key, it needs no key name. Shown as
 `wms_down` in `GET /api/demo/status`. Kept in memory: a restart switches it off.
 
+## Credentials expired
+
+- KFX side: `POST /api/demo/kfx-mock {"mode": "expired"}` - the mock answers every POST with 401 "Unauthorized: the
+  API key has expired", whatever key is sent. `{"mode": "normal"}` = renewed.
+- WMS side: `POST /api/demo/api-keys {"softbot": true, "paused": true}` pauses the key the SOFTBOTs use, without
+  knowing its name: the key that last sent task confirmations (remembered in memory), else the most recently used
+  active key other than the caller's. `"paused": false` resumes it (a paused key is preferred).
+
 ## KFX sends an update twice
 
 `POST /api/demo/kfx-finish` with `"repeat": ["ORD000041", "RCV000012"]` sends those orders' / receipts' updates a

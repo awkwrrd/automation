@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import threading
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -133,3 +134,29 @@ def restock(db: Session, warehouse_id: int, minimum: int = 10, top_up_to: int = 
                          notes="Demo restock: demo orders keep their picked stock reserved")
         done.append({"sku": item.sku, "qty": qty, "location": loc.code})
     return {"restocked": done, "items": len(done)}
+
+
+# --------------------------------------------------------------------------- credentials-expired demo (WMS side)
+_CONFIRMING = {"hash": None}   # hash of the API key that last sent task confirmations (in memory)
+
+
+def note_confirming_key(key: str | None) -> None:
+    if key and settings.demo_tools:
+        from ..security import hash_api_key
+        _CONFIRMING["hash"] = hash_api_key(key)
+
+
+def softbot_key(db: Session, caller_hash: str | None, pausing: bool):
+    """The API key the SOFTBOTs use: the one that last confirmed tasks; else (e.g. after a restart) the most recently
+    used active key that is not the caller's. When resuming, a paused key is preferred."""
+    from ..models import ApiKey
+    keys = [k for k in db.scalars(select(ApiKey).where(ApiKey.active == True)).all() if k.key_hash != caller_hash]  # noqa: E712
+    if not pausing:
+        paused = [k for k in keys if k.paused]
+        if paused:
+            return next((k for k in paused if k.key_hash == _CONFIRMING["hash"]), paused[0])
+    hit = next((k for k in keys if k.key_hash == _CONFIRMING["hash"]), None)
+    if hit:
+        return hit
+    used = sorted((k for k in keys if k.last_used_at), key=lambda k: k.last_used_at, reverse=True)
+    return used[0] if used else None

@@ -89,3 +89,28 @@ def test_pause_softbot_key(client, admin, monkeypatch):
     assert client.post("/api/demo/api-keys", headers=tr, json={"name": "SOFTBOT demo", "paused": False}).status_code == 200
     assert confirm().status_code == 200
     assert client.post("/api/demo/api-keys", headers=tr, json={"name": "nobody", "paused": True}).status_code == 404
+
+
+def test_pause_the_key_the_softbots_use_without_its_name(client, admin, monkeypatch):
+    """Credentials-expired demo, WMS side: the key that last confirmed tasks is paused, whatever it is called."""
+    monkeypatch.setattr(settings, "demo_tools", True)
+    mk = lambda name: client.post("/api/automation/api-keys", headers=admin, json={"name": name, "user_id": 1}).json()
+    softbot, tracker = mk("Whatever the SBP uses"), mk("Tracker key")
+    sb, tr = {"X-API-Key": softbot["key"]}, {"X-API-Key": tracker["key"]}
+    confirm = lambda: client.post("/api/automation/confirmations", headers=sb, json={"confirmations": []})
+    assert confirm().status_code == 200
+    r = client.post("/api/demo/api-keys", headers=tr, json={"softbot": True, "paused": True})
+    assert r.status_code == 200 and r.json()["name"] == "Whatever the SBP uses", r.json()
+    assert confirm().status_code == 401
+    r = client.post("/api/demo/api-keys", headers=tr, json={"softbot": True, "paused": False})
+    assert r.status_code == 200 and r.json()["name"] == "Whatever the SBP uses" and confirm().status_code == 200
+    assert client.post("/api/demo/api-keys", headers=tr, json={"paused": True}).status_code == 422
+
+
+def test_mock_expired_mode_is_accepted(client, admin, monkeypatch):
+    from app.routers import demo
+    monkeypatch.setattr(settings, "demo_tools", True)
+    sent = []
+    monkeypatch.setattr(demo, "_mock", lambda method, body=None: sent.append(body) or {"mode": body["mode"]})
+    assert client.post("/api/demo/kfx-mock", headers=admin, json={"mode": "expired"}).status_code == 200
+    assert sent[-1]["mode"] == "expired"
