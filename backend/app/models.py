@@ -628,6 +628,8 @@ class ApiKey(Base):
     prefix: Mapped[str] = mapped_column(String(16))
     key_hash: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # paused for a test (demo tools): refused like a revoked key, but meant to be resumed. None counts as not paused.
+    paused: Mapped[bool | None] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
 

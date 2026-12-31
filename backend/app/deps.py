@@ -15,6 +15,8 @@ def _api_key_user(db: Session, key: str) -> User:
     rec = db.scalar(select(ApiKey).where(ApiKey.key_hash == hash_api_key(key)))
     if rec is None or not rec.active or not rec.user.active:
         raise HTTPException(401, "Invalid or revoked API key")
+    if rec.paused:
+        raise HTTPException(401, "API key is paused (test setup); resume it to continue")
     rec.last_used_at = utcnow()
     return rec.user
 

@@ -71,6 +71,10 @@ services:
       WMS_PUBLIC_URL: ${WMS_PUBLIC_URL:-http://localhost:8000}
       # Other web pages allowed to call the API from a browser (comma-separated), e.g. the SOFTBOT order tracker
       WMS_CORS_ORIGINS: ${WMS_CORS_ORIGINS:-http://localhost:5173}
+      # Failure switches for recording tests (docs/MOCK_PICKING.md "Failure switch"); off unless true
+      WMS_DEMO_TOOLS: ${WMS_DEMO_TOOLS:-false}
+      MOCK_PICKING_URL: http://mock-picking:9100
+      MOCK_PICKING_API_KEY: ${MOCK_PICKING_API_KEY:-}
     # lets the container reach services on the host PC as http://host.docker.internal:<port>
     extra_hosts: ["host.docker.internal:host-gateway"]
   # Runs the test suite against SQL Server, in its own wms_test database (never the live wms database):

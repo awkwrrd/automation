@@ -41,6 +41,10 @@ class Settings:
         self.dispatcher_enabled: bool = _bool("WMS_DISPATCHER_ENABLED", "true")
         self.shopify_sync_enabled: bool = _bool("WMS_SHOPIFY_SYNC_ENABLED", "true")
         self.dispatch_interval: float = float(os.getenv("WMS_DISPATCH_INTERVAL_SECONDS", "2"))
+        # Demo / test tools (routers/demo.py): failure switches for recording failure scenarios. Off by default.
+        self.demo_tools: bool = _bool("WMS_DEMO_TOOLS", "false")
+        self.mock_picking_url: str = os.getenv("MOCK_PICKING_URL", "http://mock-picking:9100").rstrip("/")
+        self.mock_picking_api_key: str = os.getenv("MOCK_PICKING_API_KEY", "")
 
 
 settings = Settings()

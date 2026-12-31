@@ -14,7 +14,12 @@ MOCK_API_KEY environment variable) the messages page needs it too: open /?key=<k
 the mock is reachable from the internet (e.g. through a tunnel).
 
 Testing failure handling: add ?status=503 (or any code) to the SOFTBOT's URL path, or start with
---status 500 / --delay 5 to make every response fail or be slow.
+--status 500 / --delay 5 to make every response fail or be slow, or flip the failure switch while it runs:
+  GET  /_control           the current failure mode
+  POST /_control           {"mode": "normal" | "reject" | "down" | "not_found", "path": "/api/goods-out-order"}
+                           reject = 200 with Success false and a KFX error; down = 503; not_found = 404.
+                           "path" limits it to POSTs on that path (ending), none = every path.
+                           Needs the API key like the page. Dockyard's demo API calls this for the tracker.
 
 Standard library only:  python tools/mock_picking/server.py --port 9100
 """
@@ -35,6 +40,47 @@ MESSAGES: deque = deque(maxlen=500)
 LOCK = threading.Lock()
 SEQ = [0]
 TOKENS: set[str] = set()
+FAULT = {"mode": "normal", "path": None, "set_at": None}
+FAULT_STATUS = {"normal": None, "reject": 200, "down": 503, "not_found": 404}
+
+# KFX-style answers per operation (path ending): what KFX says on success, and a typical rejection
+KFX_OPS = [
+    ("/goods-out-order/expedite", "Goods-out order expedited", 3013, "Order Number does not exist"),
+    ("/goods-out-order/update-priority", "Goods-out order priority updated", 3013, "Order Number does not exist"),
+    ("/goods-out-order", "Goods-out order added", 3012, "Order Number already exists"),
+    ("/goods-out-line", "Goods-out line added", 3031, "Line ID already exists (within Goods-Out Order)"),
+    ("/goods-in-order", "Goods-in order added", 3012, "Order Number already exists"),
+    ("/goods-in-line", "Goods-in line added", 3031, "Line ID already exists (within Goods-In Order)"),
+    ("/product-master/add-update", "Product added or updated", 5, "Missing required message field: Sku"),
+    ("/product-inventory-count", "Product inventory count added", 5, "Missing required message field: Sku"),
+    ("/bin-inventory-count", "Bin inventory count added", 5, "Missing required message field: Bin"),
+]
+
+
+def kfx_op(path: str):
+    p = path.split("?")[0].rstrip("/")
+    return next((op for op in KFX_OPS if p.endswith(op[0])), None)
+
+
+def fault_for(path: str) -> str:
+    """The failure mode that applies to a POST on this path ("normal" when none)."""
+    with LOCK:
+        mode, only = FAULT["mode"], FAULT["path"]
+    if mode == "normal":
+        return mode
+    if only and not path.split("?")[0].rstrip("/").endswith(only.rstrip("/")):
+        return "normal"
+    return mode
+
+
+def fault_text() -> str:
+    with LOCK:
+        mode, only = FAULT["mode"], FAULT["path"]
+    if mode == "normal":
+        return ""
+    what = {"reject": "answers 200 with Success false (KFX rejects the message)", "down": "answers 503 (down)",
+            "not_found": "answers 404 (no such operation)"}[mode]
+    return f"Failure switch ON: {'POST ' + only if only else 'every POST'} {what}"
 
 
 def now() -> str:
@@ -69,7 +115,7 @@ word-break:break-word;max-height:320px;overflow:auto}}.b{{font-weight:600}}.ok{{
 .muted{{color:#7a8494}}@media (prefers-color-scheme:dark){{body{{background:#0d1320;color:#e4e9f1}}
 .m{{background:#151d2c;border-color:#263247}}.h{{border-color:#263247}}}}</style></head><body>
 <header><b>Mock picking system</b> &middot; {count} message(s) received &middot; refreshes every 5 s</header>
-<main>{body}</main></body></html>"""
+{banner}<main>{body}</main></body></html>"""
 
 
 def render_page() -> str:
@@ -88,7 +134,10 @@ def render_page() -> str:
                 f"<span class='muted'>{html.escape(m.get('summary') or '')}</span></div>"
                 f"<pre>{html.escape(m['body_pretty'])}</pre></div>")
         body = "".join(parts)
-    return PAGE.format(count=len(msgs), body=body)
+    ft = fault_text()
+    banner = (f"<div style='background:#c4321f;color:#fff;padding:10px 20px;font-weight:600'>{html.escape(ft)}</div>"
+              if ft else "")
+    return PAGE.format(count=len(msgs), body=body, banner=banner)
 
 
 def summarize(obj) -> str:
@@ -128,6 +177,9 @@ def make_handler(args):
             if p == "/_messages":
                 with LOCK:
                     return self._send(200, list(MESSAGES)[::-1])
+            if p == "/_control":
+                with LOCK:
+                    return self._send(200, {**FAULT, "messages": len(MESSAGES)})
             if p in ("/", "/index.html"):
                 return self._send(200, text=render_page(), ctype="text/html; charset=utf-8")
             return self._send(404, {"error": "not found"})
@@ -147,6 +199,8 @@ def make_handler(args):
         def do_POST(self):
             url = urlparse(self.path)
             raw = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0))
+            if url.path == "/_control":
+                return self._control(raw)
             if url.path.rstrip("/").endswith("/token") and b"grant_type" in raw:
                 return self._token(raw)
             q = parse_qs(url.query)
@@ -169,6 +223,9 @@ def make_handler(args):
                 reject = "missing or wrong Basic credentials"
             if reject:
                 status = 401
+            fault = "normal" if reject else fault_for(url.path)
+            if fault != "normal":
+                status = FAULT_STATUS[fault]
             try:
                 body = json.loads(raw) if raw else None
                 pretty = json.dumps(body, indent=2)
@@ -179,18 +236,44 @@ def make_handler(args):
                 mid = SEQ[0]
                 MESSAGES.append({"id": mid, "received_at": now(), "method": self.command, "path": self.path,
                                  "auth": auth + (f" — REJECTED: {reject}" if reject else ""), "status": status,
+                                 "fault": None if fault == "normal" else fault,
                                  "summary": summarize(body),
                                  "content_type": self.headers.get("Content-Type"), "body_pretty": pretty})
             print(f"[{now()}] #{mid} {self.command} {self.path} auth={auth} -> {status} {summarize(body)}", flush=True)
             # Reply in the shape KFX-style SOFTBOT workflows check: TransactionId / ErrorCode / Success / Description
             txn = body.get("TransactionId") if isinstance(body, dict) else None
             reply = {"TransactionId": txn or f"mock-{mid}", "id": mid, "received_at": now()}
+            op = kfx_op(url.path)
+            if fault == "reject":
+                code, text = (op[2], op[3]) if op else (5, "Message rejected (mock failure switch)")
+                return self._send(200, {**reply, "ErrorCode": code, "Success": False, "accepted": False,
+                                        "Description": text})
             if 200 <= status < 300:
                 return self._send(status, {**reply, "ErrorCode": 0, "Success": True, "accepted": True,
-                                           "Description": "Accepted by mock picking system"})
+                                           "Description": op[1] if op else "Accepted by mock picking system"})
+            if fault == "not_found":
+                return self._send(404, {**reply, "ErrorCode": 404, "Success": False, "accepted": False,
+                                        "Description": f"No operation at {url.path}"})
             desc = f"unauthorized: {reject}" if reject else f"simulated HTTP {status}"
             return self._send(status, {**reply, "ErrorCode": status, "Success": False, "accepted": False,
                                        "Description": desc, "error": desc})
+
+        def _control(self, raw: bytes):
+            if not self._viewer_ok():
+                return self._send(401, {"error": "API key required"})
+            try:
+                req = json.loads(raw or b"{}")
+            except ValueError:
+                return self._send(400, {"error": "body must be JSON"})
+            mode = str(req.get("mode") or "normal")
+            if mode not in FAULT_STATUS:
+                return self._send(400, {"error": f"mode must be one of {', '.join(FAULT_STATUS)}"})
+            path = req.get("path") or None
+            with LOCK:
+                FAULT.update(mode=mode, path=path if mode != "normal" else None, set_at=now())
+                state = dict(FAULT)
+            print(f"[{now()}] failure switch: {fault_text() or 'normal'}", flush=True)
+            return self._send(200, state)
 
         def _token(self, raw: bytes):
             form = {k: v[0] for k, v in parse_qs(raw.decode()).items()}
