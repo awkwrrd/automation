@@ -148,6 +148,15 @@ taking updates right now") until it is switched off again, as if Dockyard were d
 by the order tracker's "WMS can't take updates" demo; unlike pausing an API key, it needs no key name. Shown as
 `wms_down` in `GET /api/demo/status`. Kept in memory: a restart switches it off.
 
+## KFX sends an update twice
+
+`POST /api/demo/kfx-finish` with `"repeat": ["ORD000041", "RCV000012"]` sends those orders' / receipts' updates a
+second time, 12 s after the first and byte for byte the same (same TransactionId), as KFX does when the SOFTBOT
+Platform's 200 got lost. The second copy goes out even though the task is closed by then. Dockyard answers the
+repeated confirmations with `ok: false`, the task's status and `"duplicate": true` (a COMPLETE task, or a CANCELLED
+one confirmed again with qty 0); the GenericWms update SOFTBOTs treat that as done. A real quantity for a cancelled
+task has no `duplicate` flag and still faults.
+
 ## Restocking after demos
 
 Demo orders are never packed or shipped, so their picked stock stays reserved in staging and the pickable stock runs

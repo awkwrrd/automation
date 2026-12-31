@@ -206,3 +206,43 @@ def test_include_not_taken_finishes_orders_resent_from_the_sbp(client, admin, sb
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/kfx-finish", headers=admin, json={}).status_code == 404
+
+
+def test_repeat_sends_the_same_update_twice_even_after_the_task_closed(client, admin, sbp):
+    """Duplicate-update demo: KFX did not hear the 200 and sends the same update again, after Dockyard closed the task."""
+    got, ep_id = sbp
+    number, _, picks, _ = _released_order(client, admin)
+    rcv, put, _ = _received_task(client, admin)
+    _hand_over(picks + [put], ep_id)
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number], "receipts": [rcv], "repeat": [number, rcv]}).json()
+    assert r["sent"] == 2 and sorted(r["repeated"]) == sorted([number, f"{rcv}-{put}"]), r
+    assert len(got) == 2
+    # the SOFTBOT confirmed them: Dockyard closed the tasks
+    confs = [{"task_id": t, "qty": 2} for t in picks] + [{"task_id": put, "qty": 4, "close": True}]
+    res = client.post("/api/automation/confirmations", headers=admin, json={"confirmations": confs}).json()
+    assert all(x["ok"] for x in res), res
+    for j in kfx_sim.STATE.jobs.values():
+        j.due = 0
+    with httpx.Client(timeout=5) as c:
+        assert kfx_sim.run_due(c) == 2
+    assert len(got) == 4
+    assert got[2]["body"] == got[0]["body"] and got[3]["body"] == got[1]["body"]   # byte for byte, same TransactionId
+    assert all(j.state == "sent" for j in kfx_sim.STATE.jobs.values())
+    with httpx.Client(timeout=5) as c:
+        assert kfx_sim.run_due(c) == 0   # only twice
+    # a repeated confirmation is a safe no-op for Dockyard
+    again = client.post("/api/automation/confirmations", headers=admin, json={"confirmations": confs}).json()
+    assert all(not x["ok"] and x["status"] == "COMPLETE" and x["duplicate"] is True for x in again), again
+
+
+def test_repeated_cancel_is_a_duplicate_but_a_quantity_for_a_cancelled_task_is_not(client, admin, sbp):
+    """A cancelled put-away (KFX: qty 0, close) ends CANCELLED; the same cancel again is a duplicate, a real qty is not.
+    (A cancelled pick ends COMPLETE with 0 picked, so its repeat is already a plain COMPLETE duplicate.)"""
+    _rcv, put, _ = _received_task(client, admin)
+    cancel = [{"task_id": put, "qty": 0, "close": True}]
+    first = client.post("/api/automation/confirmations", headers=admin, json={"confirmations": cancel}).json()
+    assert first[0]["ok"] and first[0]["status"] == "CANCELLED", first
+    again = client.post("/api/automation/confirmations", headers=admin, json={"confirmations": cancel}).json()
+    assert not again[0]["ok"] and again[0]["status"] == "CANCELLED" and again[0]["duplicate"] is True, again
+    real = client.post("/api/automation/confirmations", headers=admin, json={"confirmations": [{"task_id": put, "qty": 4, "close": True}]}).json()
+    assert not real[0]["ok"] and not real[0].get("duplicate"), real

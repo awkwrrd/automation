@@ -20,6 +20,8 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                "over" | "steps"} sets what KFX does with each one (see services/kfx_sim.py).
                                "include_not_taken": true also finishes the named orders / receipts that are marked
                                "did not take it" (re-sent from the SBP after an outage; KFX has them now).
+                               "repeat": ["ORD000041", "RCV000012"] sends those updates twice, 12 s apart (KFX
+                               did not hear the 200): the duplicate-update demo.
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
   POST /api/demo/restock       {"warehouse_id": 1, "minimum": 10, "top_up_to": 40}: tops up pickable stock that demo
                                orders used up (they are never shipped, so their picks stay reserved)
@@ -68,6 +70,7 @@ class Finish(BaseModel):
     cancel: list[str] | None = Field(default=None, max_length=500)
     outcomes: dict[str, Literal["", "cancel", "short", "over", "steps"]] | None = None
     include_not_taken: bool = False
+    repeat: list[str] | None = Field(default=None, max_length=500)
 
 
 class Restock(BaseModel):
@@ -124,7 +127,8 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
 @router.post("/kfx-finish", dependencies=[Depends(enabled)])
 def kfx_finish(body: Finish, db: Session = Depends(get_db), _: User = Depends(supervisor)):
     return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent,
-                          cancel=body.cancel, outcomes=body.outcomes, include_not_taken=body.include_not_taken)
+                          cancel=body.cancel, outcomes=body.outcomes, include_not_taken=body.include_not_taken,
+                          repeat=body.repeat)
 
 
 @router.post("/kfx-finish/cancel", dependencies=[Depends(enabled)])

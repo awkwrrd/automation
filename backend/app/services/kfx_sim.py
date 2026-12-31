@@ -15,6 +15,11 @@ SOFTBOT Platform endpoints KFX would call:
                                               Line Partially Updated" on /kfx/goods-in-line/partial with about half,
                                               the final update STEP_SECONDS later)
 
+"repeat" (order numbers / receipt numbers): KFX sends that update a second time, REPEAT_SECONDS after the first,
+byte for byte the same (same TransactionId) - as KFX does when the SOFTBOT Platform's 200 got lost on the way back.
+The second copy goes out even though Dockyard has closed the task by then: that is the point (the WMS must not book
+it twice). Duplicate-update demo.
+
 Where to: MOCK_KFX_SBP_URL if set, else the address (scheme + host) of the integration endpoint the task was handed
 over to, with that endpoint's own sign-in (Bearer / Basic / header): the SOFTBOT Platform takes the same sign-in on
 all its HTTP endpoints. Paths: MOCK_KFX_GOODS_OUT_PATH, MOCK_KFX_GOODS_IN_PATH.
@@ -49,6 +54,7 @@ log = logging.getLogger("wms.kfx_sim")
 OPEN = (TaskStatus.OPEN, TaskStatus.IN_PROGRESS)
 RESEND_AFTER = 120  # seconds: a finished-but-still-open order is not sent again within this time by "finish all"
 STEP_SECONDS = 8    # "steps": time between KFX's partial put-away update and its final one
+REPEAT_SECONDS = 12  # "repeat": time between KFX's update and its duplicate
 OUTCOMES = {"order": {"", "cancel", "short"}, "receipt": {"", "short", "cancel", "over", "steps"}}
 
 
@@ -62,6 +68,8 @@ class Job:
     outcome: str = ""        # see OUTCOMES; "" = normal (short_percent still applies)
     partial_done: bool = False
     not_taken: bool = False  # finish it even though Dockyard has it marked "did not take it"
+    repeat: bool = False     # send the final update twice (see "repeat" above)
+    repeat_body: tuple[int, str, dict] | None = None   # (endpoint id, path, body) of the update to send again
     state: str = "pending"   # pending | sending | sent | failed
     sent_at: float | None = None
     error: str = ""
@@ -188,12 +196,18 @@ def _post(client: httpx.Client, db: Session, endpoint_id: int, path: str, body: 
 
 def send(job: Job, db: Session, client: httpx.Client) -> None:
     """Send KFX's update for one order / receipt task, if Dockyard still has it open."""
+    if job.repeat_body is not None:   # the duplicate: same message again, whatever Dockyard did with the first
+        _post(client, db, *job.repeat_body)
+        return
     if job.kind == "order":
         tasks = _held_picks(db, job.not_taken).get(job.ref)
         if not tasks:
             raise RuntimeError("nothing open any more for this order")
-        _post(client, db, tasks[0].dispatch_endpoint_id, settings.mock_kfx_goods_out_path,
-              goods_out_message(job.ref, tasks, job.short_percent, job.cancel, job.outcome))
+        args = (tasks[0].dispatch_endpoint_id, settings.mock_kfx_goods_out_path,
+                goods_out_message(job.ref, tasks, job.short_percent, job.cancel, job.outcome))
+        _post(client, db, *args)
+        if job.repeat:
+            job.repeat_body = args
     else:
         task = _held_putaways(db, job.not_taken).get(job.ref)
         if task is None:
@@ -202,16 +216,21 @@ def send(job: Job, db: Session, client: httpx.Client) -> None:
             _post(client, db, task.dispatch_endpoint_id, settings.mock_kfx_goods_in_partial_path,
                   goods_in_partial_message(job.ref, task))
             return
-        _post(client, db, task.dispatch_endpoint_id, settings.mock_kfx_goods_in_path,
-              goods_in_message(job.ref, task, job.short_percent, job.outcome))
+        args = (task.dispatch_endpoint_id, settings.mock_kfx_goods_in_path,
+                goods_in_message(job.ref, task, job.short_percent, job.outcome))
+        _post(client, db, *args)
+        if job.repeat:
+            job.repeat_body = args
 
 
 def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, delay_min: float, delay_max: float,
            short_percent: int, client: httpx.Client | None = None, cancel: list[str] | None = None,
-           outcomes: dict[str, str] | None = None, include_not_taken: bool = False) -> dict:
+           outcomes: dict[str, str] | None = None, include_not_taken: bool = False,
+           repeat: list[str] | None = None) -> dict:
     """Schedule KFX's updates. Both None = everything KFX holds; name either list = only those. delay 0 = send now.
     Orders named in cancel come back cancelled by KFX instead of picked."""
     cancel_set = set(cancel or [])
+    repeat_set = set(repeat or [])
     outcomes = dict(outcomes or {})
     if orders is None and receipts is None:
         include_not_taken = False   # "everything KFX holds" never includes orders KFX did not take
@@ -237,7 +256,8 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
                 if outcome not in OUTCOMES[kind]:
                     outcome = ""
                 job = Job(kind, ref, now + random.uniform(lo, hi), max(0, min(100, short_percent)),
-                          cancel=kind == "order" and ref in cancel_set, outcome=outcome, not_taken=include_not_taken)
+                          cancel=kind == "order" and ref in cancel_set, outcome=outcome, not_taken=include_not_taken,
+                          repeat=ref in repeat_set or (kind == "receipt" and ref.rsplit("-", 1)[0] in repeat_set))
                 if delay_max <= 0:
                     job.state = "sending"   # sent below, by this request: the background worker must not take it too
                 STATE.jobs[(kind, ref)] = job
@@ -249,7 +269,7 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
         try:
             for job in jobs:
                 _run(job, db, client)
-                sent += job.state == "sent" or job.partial_done
+                sent += job.state == "sent" or job.partial_done or (job.repeat_body is not None and job.state != "failed")
                 failed += job.state == "failed"
         finally:
             if own:
@@ -258,16 +278,22 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
             "orders": [j.ref for j in jobs if j.kind == "order"], "receipts": [j.ref for j in jobs if j.kind == "receipt"],
             "cancelled": [j.ref for j in jobs if j.cancel or j.outcome == "cancel"],
             "outcomes": {j.ref: j.outcome for j in jobs if j.outcome},
+            "repeated": [j.ref for j in jobs if j.repeat],
             "errors": [f"{j.ref}: {j.error}" for j in jobs if j.state == "failed"]}
 
 
 def _run(job: Job, db: Session, client: httpx.Client) -> None:
     try:
         first_step = job.outcome == "steps" and not job.partial_done
+        first_copy = job.repeat and job.repeat_body is None
         send(job, db, client)
         if first_step:   # partial update sent: the final one follows later (background worker)
             with STATE.lock:
                 job.partial_done, job.state, job.due, job.error = True, "pending", time.time() + STEP_SECONDS, ""
+            return
+        if first_copy and job.repeat_body is not None:   # KFX "did not hear the 200": the duplicate follows later
+            with STATE.lock:
+                job.state, job.due, job.error = "pending", time.time() + REPEAT_SECONDS, ""
             return
         job.state, job.sent_at, job.error = "sent", time.time(), ""
     except Exception as e:  # noqa: BLE001 - reported in the status, never raised to the caller
