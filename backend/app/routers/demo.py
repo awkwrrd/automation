@@ -21,6 +21,8 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                "include_not_taken": true also finishes the named orders / receipts that are marked
                                "did not take it" (re-sent from the SBP after an outage; KFX has them now).
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
+  POST /api/demo/restock       {"warehouse_id": 1, "minimum": 10, "top_up_to": 40}: tops up pickable stock that demo
+                               orders used up (they are never shipped, so their picks stay reserved)
   POST /api/demo/wms-down      {"on": true | false}: while on, POST /api/automation/confirmations answers 503
                                ("WMS can't take updates" demo; no API key involved)
   POST /api/demo/bad-message   {"order": "ORD000041"} before the order is released: its hand-over message goes out
@@ -66,6 +68,12 @@ class Finish(BaseModel):
     cancel: list[str] | None = Field(default=None, max_length=500)
     outcomes: dict[str, Literal["", "cancel", "short", "over", "steps"]] | None = None
     include_not_taken: bool = False
+
+
+class Restock(BaseModel):
+    warehouse_id: int
+    minimum: int = Field(default=10, ge=0, le=10000)
+    top_up_to: int = Field(default=40, ge=1, le=10000)
 
 
 class WmsDown(BaseModel):
@@ -171,3 +179,8 @@ def fix_bad_message(order: str, db: Session = Depends(get_db), _: User = Depends
 def set_wms_down(body: WmsDown, _: User = Depends(supervisor)):
     demo_faults.set_wms_down(body.on)
     return {"wms_down": demo_faults.wms_down()}
+
+
+@router.post("/restock", dependencies=[Depends(enabled)])
+def restock(body: Restock, db: Session = Depends(get_db), user: User = Depends(supervisor)):
+    return demo_faults.restock(db, body.warehouse_id, body.minimum, max(body.top_up_to, body.minimum), user.username)

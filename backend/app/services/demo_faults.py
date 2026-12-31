@@ -93,3 +93,43 @@ def fix(db: Session, order_number: str) -> dict | None:
     msg.last_error = None
     out["status"] = msg.status
     return out
+
+
+# --------------------------------------------------------------------------- demo restock
+def restock(db: Session, warehouse_id: int, minimum: int = 10, top_up_to: int = 40, username: str = "demo") -> dict:
+    """Demo orders are never shipped, so their picked stock stays reserved in staging and pickable stock runs out
+    after a few demos (waves then stay NEW: nothing can be allocated). Top up every active item whose pickable
+    available quantity is below `minimum` to `top_up_to`, with a DEMO_RESTOCK adjustment at the item's default
+    location when it is pickable, else a pickable location already holding it, else the first pickable bin."""
+    from sqlalchemy import func, select, true
+
+    from ..models import InventoryBalance, InventoryStatus, Item, Location, LocationType
+    from . import inventory
+
+    pickable = (Location.warehouse_id == warehouse_id, Location.pickable == true(), Location.active == true(),
+                Location.location_type.notin_([LocationType.DOCK, LocationType.STAGING]))
+    avail = dict(db.execute(
+        select(InventoryBalance.item_id, func.sum(InventoryBalance.qty_on_hand - InventoryBalance.qty_allocated))
+        .join(Location, Location.id == InventoryBalance.location_id)
+        .where(InventoryBalance.status == InventoryStatus.AVAILABLE, *pickable)
+        .group_by(InventoryBalance.item_id)).all())
+    first_bin = db.scalar(select(Location).where(*pickable).order_by(Location.pick_sequence, Location.code).limit(1))
+    done = []
+    for item in db.scalars(select(Item).where(Item.active == true()).order_by(Item.sku)):
+        have = int(avail.get(item.id) or 0)
+        if have >= minimum:
+            continue
+        loc = db.get(Location, item.default_location_id) if item.default_location_id else None
+        if loc is None or not (loc.warehouse_id == warehouse_id and loc.pickable and loc.active
+                               and loc.location_type not in (LocationType.DOCK, LocationType.STAGING)):
+            loc = db.scalar(select(Location).join(InventoryBalance, InventoryBalance.location_id == Location.id)
+                            .where(InventoryBalance.item_id == item.id, *pickable)
+                            .order_by(Location.pick_sequence, Location.code).limit(1)) or first_bin
+        if loc is None:
+            continue
+        qty = top_up_to - have
+        inventory.adjust(db, item_id=item.id, location_id=loc.id, qty_delta=qty, reason_code="DEMO_RESTOCK",
+                         username=username, lot="DEMO" if item.lot_tracked else "",
+                         notes="Demo restock: demo orders keep their picked stock reserved")
+        done.append({"sku": item.sku, "qty": qty, "location": loc.code})
+    return {"restocked": done, "items": len(done)}
