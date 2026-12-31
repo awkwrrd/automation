@@ -83,4 +83,4 @@ curl -H "X-API-Key: $WMS_KEY" -F file=@items.csv -F dry_run=true https://<dockya
 ## Full database backup
 
 The export is for moving data between systems. To back up or move Dockyard itself (everything, including users and
-settings), use the database backup in [DEPLOY.md](DEPLOY.md) (`pg_dump`).
+settings), use the database backup: [SQL_SERVER.md](SQL_SERVER.md#backups) (SQL Server) or [DEPLOY.md](DEPLOY.md#backups) (PostgreSQL).

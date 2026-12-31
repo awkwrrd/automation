@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, select, true
 from sqlalchemy.orm import Session
 
 from ..errors import WMSError
@@ -28,24 +28,27 @@ def suggest_putaway_location(db: Session, item: Item, warehouse_id: int, exclude
     (consolidate), 3) the first empty storage location in pick sequence."""
     if item.default_location and item.default_location.warehouse_id == warehouse_id and item.default_location.active:
         return item.default_location
-    consolidate = db.scalar(
-        select(Location)
-        .join(InventoryBalance, InventoryBalance.location_id == Location.id)
+    # the location holding most of this item (grouped on the id alone: SQL Server only groups on selected columns)
+    fullest = (
+        select(InventoryBalance.location_id)
+        .join(Location, InventoryBalance.location_id == Location.id)
         .where(
-            Location.warehouse_id == warehouse_id, Location.active.is_(True),
+            Location.warehouse_id == warehouse_id, Location.active == true(),
             Location.location_type.in_(STORAGE_TYPES), InventoryBalance.item_id == item.id,
             Location.id != (exclude_id or 0),
         )
-        .group_by(Location.id)
-        .order_by(func.sum(InventoryBalance.qty_on_hand).desc())
+        .group_by(InventoryBalance.location_id)
+        .order_by(func.sum(InventoryBalance.qty_on_hand).desc(), InventoryBalance.location_id)
         .limit(1)
+        .scalar_subquery()
     )
+    consolidate = db.scalar(select(Location).where(Location.id == fullest))
     if consolidate:
         return consolidate
     return db.scalar(
         select(Location)
         .where(
-            Location.warehouse_id == warehouse_id, Location.active.is_(True),
+            Location.warehouse_id == warehouse_id, Location.active == true(),
             Location.location_type.in_(STORAGE_TYPES),
             ~exists().where(InventoryBalance.location_id == Location.id),
         )

@@ -60,7 +60,7 @@ def list_items(q: str | None = None, category: str | None = None, active: bool |
     if category:
         stmt = stmt.where(Item.category == category)
     if active is not None:
-        stmt = stmt.where(Item.active.is_(active))
+        stmt = stmt.where(Item.active == active)
     if low_stock:
         stmt = stmt.where(Item.reorder_point > 0, func.coalesce(s.c.available, 0) <= Item.reorder_point)
     order = {"sku": Item.sku, "name": Item.name, "-updated": Item.updated_at.desc(),

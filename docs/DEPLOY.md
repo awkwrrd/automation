@@ -42,6 +42,10 @@ WMS_ADMIN_PASSWORD=<only used when the users table is empty>
 WMS_PUBLIC_URL=http://10.1.0.34:8000     # how other systems reach this WMS
 WMS_SEED_DEMO_DATA=false                 # if you're moving data over or want a clean start
 MOCK_PICKING_API_KEY=<keep the same key so the SOFTBOT config still works>
+COMPOSE_PROFILES=mssql                   # SQL Server Express (see SQL_SERVER.md); postgres for PostgreSQL
+MSSQL_SA_PASSWORD=<strong, letters and digits>
+MSSQL_WMS_PASSWORD=<strong, letters and digits>
+MSSQL_SUPPORT_PASSWORD=<strong, letters and digits; the read-only login for SSMS>
 ```
 `WMS_SECRET_KEY` must not stay at the default: it signs logins. Changing it logs everyone out once.
 
@@ -94,6 +98,9 @@ Database changes (new columns/tables) are applied automatically on start. Note t
 tunnel, which gets a new address.
 
 ## Backups
+
+Dockyard runs on SQL Server by default: see [SQL_SERVER.md](SQL_SERVER.md#backups) for its backups, moving an
+existing PostgreSQL installation to it, and SSMS access. The `pg_dump` commands in this guide are for PostgreSQL.
 
 One-off:
 ```bash

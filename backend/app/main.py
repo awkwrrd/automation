@@ -10,6 +10,7 @@ from .config import settings
 from .db import Base, SessionLocal, add_missing_columns, engine
 from .errors import WMSError
 from .routers import auth, automation, config_routes, shopify, counts, dashboard, data_transfer, inbound, inventory, items, outbound, tasks
+from . import support_views
 from .seed import seed
 from .services.dispatcher import dispatcher
 from .services.shopify import scheduler as shopify_scheduler
@@ -20,6 +21,7 @@ async def lifespan(_: FastAPI):
     # Creates any missing tables. For production schema changes, add Alembic migrations.
     Base.metadata.create_all(engine)
     add_missing_columns(engine)  # upgrades existing databases with new nullable columns
+    support_views.install(engine)  # read-only views for support staff (SQL Server / PostgreSQL)
     with SessionLocal() as db:
         seed(db)
         db.commit()

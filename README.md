@@ -14,8 +14,9 @@ inventory audit trail). That model is common across the industry. All code, UI a
 
 ## Quick start
 
-### Option A: Docker (PostgreSQL included)
+### Option A: Docker (SQL Server Express included)
 ```bash
+cp .env.example .env      # then set the three MSSQL_..._PASSWORD values
 docker compose up --build
 ```
 Open http://localhost:8000.
@@ -46,11 +47,14 @@ backups and a checklist before others use it.
 Set `WMS_DATABASE_URL` to any SQLAlchemy URL (see `.env.example`). On startup the app creates any missing tables.
 The schema stores enumerations as plain strings and uses no vendor-specific types, so it ports across engines.
 Upgrading the app against an existing database adds any new (nullable) columns automatically on startup.
-The test suite passes on both SQLite and PostgreSQL:
+Docker runs SQL Server Express by default, with a read-only login and `support` views for SQL Server Management
+Studio; PostgreSQL is an option. See [docs/SQL_SERVER.md](docs/SQL_SERVER.md), including moving data between them.
+The test suite passes on SQLite, PostgreSQL and SQL Server, and also checks that every statement compiles for SQL Server:
 ```bash
 cd backend
 pytest                                                                     # SQLite
 WMS_DATABASE_URL=postgresql+psycopg://user:pass@localhost/wms_test pytest  # Postgres
+docker compose run --rm wms-test                                           # SQL Server (from the repo root)
 ```
 
 ### Resetting the database

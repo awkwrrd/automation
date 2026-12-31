@@ -1,8 +1,10 @@
 """Database engine/session. The WMS is database-agnostic via SQLAlchemy."""
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy import Date, cast, create_engine, event, func, inspect, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.expression import ColumnElement
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -60,6 +62,28 @@ def add_missing_columns(eng: Engine) -> list[str]:
                 if col.name in existing or not col.nullable:
                     continue
                 ddl_type = col.type.compile(dialect=eng.dialect)
-                conn.execute(text(f"ALTER TABLE {prep.format_table(table)} ADD COLUMN {prep.format_column(col)} {ddl_type}"))
+                add = "ADD" if eng.dialect.name == "mssql" else "ADD COLUMN"  # SQL Server has no COLUMN keyword
+                conn.execute(text(f"ALTER TABLE {prep.format_table(table)} {add} {prep.format_column(col)} {ddl_type}"))
                 added.append(f"{table.name}.{col.name}")
     return added
+
+
+
+class day(ColumnElement):
+    """The date part of a date-time column, written for each database: SQLite has date(); SQL Server has no
+    date() function, so CAST(... AS DATE) there and on PostgreSQL / MySQL (SQLite's CAST would give a number)."""
+    inherit_cache = True
+    type = Date()
+
+    def __init__(self, col):
+        self.col = col
+
+
+@compiles(day)
+def _day_default(element, compiler, **kw):
+    return compiler.process(cast(element.col, Date), **kw)
+
+
+@compiles(day, "sqlite")
+def _day_sqlite(element, compiler, **kw):
+    return compiler.process(func.date(element.col), **kw)
