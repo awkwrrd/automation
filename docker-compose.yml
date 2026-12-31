@@ -81,6 +81,8 @@ services:
     environment:
       WMS_DATABASE_URL: mssql+pyodbc://wms:${MSSQL_WMS_PASSWORD:-}@mssql:1433/wms_test?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes&MARS_Connection=yes
       WMS_TEST_RESET_DB: "1"
+    # one test checks the messages against docs/wms-outbound-api/openapi.yaml, which is not in the image
+    volumes: ["./docs:/app/docs:ro"]
     command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
   # Stand-in picking system (KFX / AutoStore) for proofs of concept: answers 200 to whatever the
   # outbound SOFTBOT POSTs and lists the messages at http://localhost:9100
