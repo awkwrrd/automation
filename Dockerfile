@@ -16,7 +16,9 @@ RUN apt-get update \
  && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list -o /etc/apt/sources.list.d/mssql-release.list \
  && apt-get update \
  && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 unixodbc \
- && apt-get purge -y curl gnupg && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && if ldd /opt/microsoft/msodbcsql18/lib64/libmsodbcsql-18.*.so* | grep "not found"; then \
+      echo "SQL Server ODBC driver is missing libraries (above)"; exit 1; fi
 WORKDIR /app/backend
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt pymysql
