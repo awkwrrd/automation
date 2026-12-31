@@ -163,7 +163,7 @@ class PayloadFormat(StrEnum):
 
 # Suggested values (free text is allowed; receivers usually compare case-insensitively)
 UNIT_TYPES = ["EACH", "LINEAR", "AREA", "VOLUME", "WEIGHT", "CASE", "PALLET"]
-ORDER_CATEGORIES = ["STANDARD", "CONSOLIDATION", "EXPEDITED", "WHOLESALE", "REPLACEMENT", "SAMPLE"]
+ORDER_CATEGORIES = ["STANDARD", "CONSOLIDATION", "ROBOTIC_PICK", "EXPEDITED", "WHOLESALE", "REPLACEMENT", "SAMPLE"]
 
 
 class CountStatus(StrEnum):
