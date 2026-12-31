@@ -107,15 +107,23 @@ Times are UTC.
 
 ## Backups
 
+`deploy/mssql/backup.sh` backs up the `wms` database to `backups/wms-<date>-<time>.bak`. It checks that the backup
+reads back (`RESTORE VERIFYONLY`) and deletes backups older than 14 days. Run it once by hand:
+
 ```bash
-cd /home/svt/automation && mkdir -p backups
-docker compose exec -T mssql sh -c 'mkdir -p /var/opt/mssql/backup && /opt/mssql-tools18/bin/sqlcmd -C -S localhost \
-  -U sa -P "$MSSQL_SA_PASSWORD" -b -Q "BACKUP DATABASE wms TO DISK = N'"'"'/var/opt/mssql/backup/wms.bak'"'"' WITH INIT"'
-docker compose cp mssql:/var/opt/mssql/backup/wms.bak backups/wms-$(date +%F-%H%M).bak
+cd /home/svt/automation && deploy/mssql/backup.sh
 ```
 
-A `.bak` file restores with SSMS (**Databases → Restore Database**) on any SQL Server. For handing the data to
-another system in plain files, use **Configuration → Export / Import Data** ([DATA_EXPORT.md](DATA_EXPORT.md)).
+Nightly at 02:30: as root, run `crontab -e` and add this line:
+
+```
+30 2 * * * /home/svt/automation/deploy/mssql/backup.sh >> /home/svt/automation/backups/backup.log 2>&1
+```
+
+`backups/backup.log` shows each night's result. A `.bak` file restores with SSMS (**Databases → Restore Database**)
+on any SQL Server. Backups contain password hashes and API key hashes: they are readable only by root, are not in
+git, and should only be copied to encrypted storage. For handing the data to another system in plain files, use
+**Configuration → Export / Import Data** ([DATA_EXPORT.md](DATA_EXPORT.md)).
 
 ## Testing on SQL Server
 
