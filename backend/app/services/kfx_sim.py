@@ -61,6 +61,7 @@ class Job:
     cancel: bool = False
     outcome: str = ""        # see OUTCOMES; "" = normal (short_percent still applies)
     partial_done: bool = False
+    not_taken: bool = False  # finish it even though Dockyard has it marked "did not take it"
     state: str = "pending"   # pending | sending | sent | failed
     sent_at: float | None = None
     error: str = ""
@@ -76,30 +77,32 @@ STATE = _State()
 
 
 # --------------------------------------------------------------------------- what KFX holds
-def _held_picks(db: Session) -> dict[str, list[Task]]:
-    rows = db.execute(
-        select(Task, OutboundOrder).join(OutboundOrder, OutboundOrder.id == Task.order_id)
-        .where(Task.task_type == TaskType.PICK, Task.status.in_(OPEN), Task.dispatch_endpoint_id.is_not(None),
-               OutboundOrder.exception.is_(None))
-        .order_by(Task.id)).all()
+def _held_picks(db: Session, not_taken: bool = False) -> dict[str, list[Task]]:
+    """Open handed-over pick tasks by order number. not_taken=True also includes orders marked "did not take it"
+    (e.g. re-sent from the SBP after an outage: KFX has them now, but Dockyard was not told)."""
+    q = (select(Task, OutboundOrder).join(OutboundOrder, OutboundOrder.id == Task.order_id)
+         .where(Task.task_type == TaskType.PICK, Task.status.in_(OPEN), Task.dispatch_endpoint_id.is_not(None)))
+    if not not_taken:
+        q = q.where(OutboundOrder.exception.is_(None))
+    rows = db.execute(q.order_by(Task.id)).all()
     out: dict[str, list[Task]] = {}
     for task, order in rows:
         out.setdefault(order.number, []).append(task)
     return out
 
 
-def _held_putaways(db: Session) -> dict[str, Task]:
-    rows = db.execute(
-        select(Task, InboundOrder).join(InboundLine, InboundLine.id == Task.inbound_line_id)
-        .join(InboundOrder, InboundOrder.id == InboundLine.inbound_id)
-        .where(Task.task_type == TaskType.PUTAWAY, Task.status.in_(OPEN), Task.dispatch_endpoint_id.is_not(None),
-               InboundOrder.exception.is_(None))
-        .order_by(Task.id)).all()
+def _held_putaways(db: Session, not_taken: bool = False) -> dict[str, Task]:
+    q = (select(Task, InboundOrder).join(InboundLine, InboundLine.id == Task.inbound_line_id)
+         .join(InboundOrder, InboundOrder.id == InboundLine.inbound_id)
+         .where(Task.task_type == TaskType.PUTAWAY, Task.status.in_(OPEN), Task.dispatch_endpoint_id.is_not(None)))
+    if not not_taken:
+        q = q.where(InboundOrder.exception.is_(None))
+    rows = db.execute(q.order_by(Task.id)).all()
     return {f"{receipt.number}-{task.id}": task for task, receipt in rows}
 
 
-def held(db: Session) -> dict:
-    return {"orders": sorted(_held_picks(db)), "receipts": sorted(_held_putaways(db))}
+def held(db: Session, not_taken: bool = False) -> dict:
+    return {"orders": sorted(_held_picks(db, not_taken)), "receipts": sorted(_held_putaways(db, not_taken))}
 
 
 # --------------------------------------------------------------------------- KFX's messages
@@ -186,13 +189,13 @@ def _post(client: httpx.Client, db: Session, endpoint_id: int, path: str, body: 
 def send(job: Job, db: Session, client: httpx.Client) -> None:
     """Send KFX's update for one order / receipt task, if Dockyard still has it open."""
     if job.kind == "order":
-        tasks = _held_picks(db).get(job.ref)
+        tasks = _held_picks(db, job.not_taken).get(job.ref)
         if not tasks:
             raise RuntimeError("nothing open any more for this order")
         _post(client, db, tasks[0].dispatch_endpoint_id, settings.mock_kfx_goods_out_path,
               goods_out_message(job.ref, tasks, job.short_percent, job.cancel, job.outcome))
     else:
-        task = _held_putaways(db).get(job.ref)
+        task = _held_putaways(db, job.not_taken).get(job.ref)
         if task is None:
             raise RuntimeError("nothing open any more for this receipt task")
         if job.outcome == "steps" and not job.partial_done:
@@ -205,12 +208,14 @@ def send(job: Job, db: Session, client: httpx.Client) -> None:
 
 def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, delay_min: float, delay_max: float,
            short_percent: int, client: httpx.Client | None = None, cancel: list[str] | None = None,
-           outcomes: dict[str, str] | None = None) -> dict:
+           outcomes: dict[str, str] | None = None, include_not_taken: bool = False) -> dict:
     """Schedule KFX's updates. Both None = everything KFX holds; name either list = only those. delay 0 = send now.
     Orders named in cancel come back cancelled by KFX instead of picked."""
     cancel_set = set(cancel or [])
     outcomes = dict(outcomes or {})
-    h = held(db)
+    if orders is None and receipts is None:
+        include_not_taken = False   # "everything KFX holds" never includes orders KFX did not take
+    h = held(db, include_not_taken)
     if orders is not None or receipts is not None:
         orders, receipts = orders or [], receipts or []
     want_o = h["orders"] if orders is None else [o for o in orders if o in h["orders"]]
@@ -232,7 +237,7 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
                 if outcome not in OUTCOMES[kind]:
                     outcome = ""
                 job = Job(kind, ref, now + random.uniform(lo, hi), max(0, min(100, short_percent)),
-                          cancel=kind == "order" and ref in cancel_set, outcome=outcome)
+                          cancel=kind == "order" and ref in cancel_set, outcome=outcome, not_taken=include_not_taken)
                 if delay_max <= 0:
                     job.state = "sending"   # sent below, by this request: the background worker must not take it too
                 STATE.jobs[(kind, ref)] = job

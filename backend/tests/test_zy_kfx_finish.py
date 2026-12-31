@@ -189,6 +189,20 @@ def test_receipt_outcomes(client, admin, sbp, monkeypatch):
     assert len(last) == 1 and last[0]["Lines"][0]["ActualQuantity"] == 6 and last[0]["Status"] == 6
 
 
+def test_include_not_taken_finishes_orders_resent_from_the_sbp(client, admin, sbp):
+    got, ep_id = sbp
+    number, oid, picks, _ = _released_order(client, admin)
+    _hand_over(picks, ep_id)
+    client.post("/api/automation/rejections", headers=admin, json={"rejections": [{"reference": number, "reason": "503"}]})
+    assert client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number]}).json()["scheduled"] == 0
+    # everything-held never includes not-taken orders, even with the flag
+    assert number not in client.post("/api/demo/kfx-finish", headers=admin, json={"include_not_taken": True, "delay_min": 60,
+                                                                                   "delay_max": 60}).json()["orders"]
+    client.post("/api/demo/kfx-finish/cancel", headers=admin)
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number], "include_not_taken": True}).json()
+    assert r["sent"] == 1 and got[-1]["body"]["OrderNumber"] == number, r
+
+
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/kfx-finish", headers=admin, json={}).status_code == 404
