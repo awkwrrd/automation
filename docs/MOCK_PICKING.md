@@ -109,7 +109,9 @@ it sends KFX's "order updated" notifications to the SOFTBOT Platform, the same c
 - **What KFX holds:** every pick and put-away task Dockyard handed over that is still open, unless its order or
   receipt is marked "did not take it".
 - **Goods-out:** one "Goods-Out Order Updated" per order on `POST <SBP>/kfx/goods-out-order`, a line per open pick
-  task (`Id` = task id), status COMPLETED, or SHORTED for a line picked short.
+  task (`Id` = task id), status COMPLETED, or SHORTED for a line picked short. An order named in `cancel` comes
+  back CANCELLED (order and lines status 8, nothing picked): the SOFTBOTs confirm its tasks with quantity 0, so
+  Dockyard closes them and releases the stock.
 - **Goods-in:** one "Goods-In Order Updated" per put-away task on `POST <SBP>/kfx/goods-in-order`, order number
   `<receipt>-<task id>` as the SOFTBOTs number it, status Closed.
 - **Where to:** the address (scheme and host) of the integration endpoint the task went to, with that endpoint's
@@ -118,7 +120,8 @@ it sends KFX's "order updated" notifications to the SOFTBOT Platform, the same c
 
 ```
 POST /api/demo/kfx-finish   {"orders": ["ORD000041"], "receipts": ["RCV000012"],     (both left out = everything held)
-                             "delay_min": 20, "delay_max": 90, "short_percent": 10}  (delay 0 = send now)
+                             "delay_min": 20, "delay_max": 90, "short_percent": 10,  (delay 0 = send now)
+                             "cancel": ["ORD000042"]}                                 (KFX cancels these orders)
 POST /api/demo/kfx-finish/cancel                                                     (drop what is not sent yet)
 GET  /api/demo/status       "kfx_finish": {pending, sent, failed, last_error, held_orders, held_receipts}
 ```
