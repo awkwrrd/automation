@@ -18,6 +18,8 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                Orders in "cancel" come back cancelled by KFX (status 8, nothing picked).
                                "outcomes": {"<order>": "cancel" | "short", "<receipt>-<task>": "short" | "cancel" |
                                "over" | "steps"} sets what KFX does with each one (see services/kfx_sim.py).
+                               "include_not_taken": true also finishes the named orders / receipts that are marked
+                               "did not take it" (re-sent from the SBP after an outage; KFX has them now).
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
 """
 from typing import Literal
@@ -57,6 +59,7 @@ class Finish(BaseModel):
     short_percent: int = Field(default=0, ge=0, le=100)
     cancel: list[str] | None = Field(default=None, max_length=500)
     outcomes: dict[str, Literal["", "cancel", "short", "over", "steps"]] | None = None
+    include_not_taken: bool = False
 
 
 class KeyPause(BaseModel):
@@ -98,7 +101,7 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
 @router.post("/kfx-finish", dependencies=[Depends(enabled)])
 def kfx_finish(body: Finish, db: Session = Depends(get_db), _: User = Depends(supervisor)):
     return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent,
-                          cancel=body.cancel, outcomes=body.outcomes)
+                          cancel=body.cancel, outcomes=body.outcomes, include_not_taken=body.include_not_taken)
 
 
 @router.post("/kfx-finish/cancel", dependencies=[Depends(enabled)])
