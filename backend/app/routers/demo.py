@@ -4,12 +4,16 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
 "Test setup" panel, so the setup changes a failure test needs are one click instead of editing a mock or a secret:
 
   GET  /api/demo/status        the mock's failure switch and which API keys are paused
-  POST /api/demo/kfx-mock      {"mode": "normal" | "reject" | "down" | "not_found", "path": "/api/goods-out-order"}
+  POST /api/demo/kfx-mock      {"mode": "normal" | "reject" | "down" | "not_found" | "expired", "path": "/api/goods-out-order"}
+                               (expired: 401 "API key expired" - credentials-expired demo, KFX side)
                                sets the failure switch of the mock picking system (tools/mock_picking), which
                                stands in for KFX: reject = 200 with Success false, down = 503, not_found = 404
   POST /api/demo/api-keys      {"name": "SOFTBOT", "paused": true | false}
                                pauses / resumes the API keys with that name: Dockyard answers 401 to them,
                                as if the SOFTBOT had the wrong key. The key making the call cannot be paused.
+                               {"softbot": true, "paused": ...} instead of a name: the key the SOFTBOTs use - the one
+                               that last sent task confirmations, else the most recently used key other than the
+                               caller's (credentials-expired demo, WMS side; no key name to configure).
   POST /api/demo/kfx-finish    {"orders": [...] | null, "receipts": [...] | null, "delay_min": 0, "delay_max": 0,
                                 "short_percent": 0, "cancel": ["ORD000041"]}
                                KFX finishes the orders / receipts it holds (both null = all; name one list = only those): Dockyard sends KFX's
@@ -57,7 +61,7 @@ def enabled() -> None:
 
 
 class MockMode(BaseModel):
-    mode: Literal["normal", "reject", "down", "not_found"]
+    mode: Literal["normal", "reject", "down", "not_found", "expired"]
     path: str | None = Field(default=None, max_length=200)
 
 
@@ -89,7 +93,8 @@ class BadMessage(BaseModel):
 
 
 class KeyPause(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    softbot: bool = False    # instead of a name: the key the SOFTBOTs use (see the module docstring)
     paused: bool
 
 
@@ -144,10 +149,19 @@ def set_mock(body: MockMode, _: User = Depends(supervisor)):
 @router.post("/api-keys", dependencies=[Depends(enabled)])
 def pause_keys(body: KeyPause, db: Session = Depends(get_db), _: User = Depends(supervisor),
                x_api_key: str | None = Header(default=None), authorization: str | None = Header(default=None)):
-    keys = db.scalars(select(ApiKey).where(ApiKey.name == body.name, ApiKey.active == True)).all()  # noqa: E712
+    caller = x_api_key or (authorization[7:] if authorization and authorization.startswith("Bearer wms_") else None)
+    if body.softbot:
+        k = demo_faults.softbot_key(db, hash_api_key(caller) if caller else None, body.paused)
+        if k is None:
+            raise HTTPException(404, "No API key has called Dockyard yet apart from this one: run a demo order first")
+        body.name = k.name
+        keys = [k]
+    elif not body.name:
+        raise HTTPException(422, "Give the key's name, or softbot: true")
+    else:
+        keys = db.scalars(select(ApiKey).where(ApiKey.name == body.name, ApiKey.active == True)).all()  # noqa: E712
     if not keys:
         raise HTTPException(404, f"No active API key named '{body.name}'")
-    caller = x_api_key or (authorization[7:] if authorization and authorization.startswith("Bearer wms_") else None)
     if body.paused and caller and any(k.key_hash == hash_api_key(caller) for k in keys):
         raise HTTPException(409, f"The key making this call is named '{body.name}' too: pausing it would lock this "
                                  "caller out. Give the tracker its own API key.")

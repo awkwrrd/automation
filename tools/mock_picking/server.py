@@ -16,7 +16,8 @@ the mock is reachable from the internet (e.g. through a tunnel).
 Testing failure handling: add ?status=503 (or any code) to the SOFTBOT's URL path, or start with
 --status 500 / --delay 5 to make every response fail or be slow, or flip the failure switch while it runs:
   GET  /_control           the current failure mode
-  POST /_control           {"mode": "normal" | "reject" | "down" | "not_found", "path": "/api/goods-out-order"}
+  POST /_control           {"mode": "normal" | "reject" | "down" | "not_found" | "expired", "path": "/api/goods-out-order"}
+                           expired: answers 401 "API key expired" whatever key is sent (credentials-expired demo)
                            reject = 200 with Success false and a KFX error; down = 503; not_found = 404.
                            "path" limits it to POSTs on that path (ending), none = every path.
                            Needs the API key like the page. Dockyard's demo API calls this for the tracker.
@@ -41,7 +42,7 @@ LOCK = threading.Lock()
 SEQ = [0]
 TOKENS: set[str] = set()
 FAULT = {"mode": "normal", "path": None, "set_at": None}
-FAULT_STATUS = {"normal": None, "reject": 200, "down": 503, "not_found": 404}
+FAULT_STATUS = {"normal": None, "reject": 200, "down": 503, "not_found": 404, "expired": 401}
 
 # KFX-style answers per operation (path ending): what KFX says on success, and a typical rejection
 KFX_OPS = [
@@ -79,7 +80,8 @@ def fault_text() -> str:
     if mode == "normal":
         return ""
     what = {"reject": "answers 200 with Success false (KFX rejects the message)", "down": "answers 503 (down)",
-            "not_found": "answers 404 (no such operation)"}[mode]
+            "not_found": "answers 404 (no such operation)",
+            "expired": "answers 401 (the API key has expired)"}[mode]
     return f"Failure switch ON: {'POST ' + only if only else 'every POST'} {what}"
 
 
@@ -254,6 +256,9 @@ def make_handler(args):
             if fault == "not_found":
                 return self._send(404, {**reply, "ErrorCode": 404, "Success": False, "accepted": False,
                                         "Description": f"No operation at {url.path}"})
+            if fault == "expired":
+                return self._send(401, {**reply, "ErrorCode": 401, "Success": False, "accepted": False,
+                                        "Description": "Unauthorized: the API key has expired", "error": "API key expired"})
             desc = f"unauthorized: {reject}" if reject else f"simulated HTTP {status}"
             return self._send(status, {**reply, "ErrorCode": status, "Success": False, "accepted": False,
                                        "Description": desc, "error": desc})
