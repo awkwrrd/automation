@@ -6,7 +6,8 @@ SOFTBOT Platform endpoints KFX would call:
 
   goods-out  POST <SBP>/kfx/goods-out-order   one "Goods-Out Order Updated" per order: every open pick task Dockyard
                                               handed over becomes a line (Id = task id, which the SOFTBOTs turn back
-                                              into the task confirmation), status COMPLETED (5) or SHORTED (9)
+                                              into the task confirmation), status COMPLETED (5) or SHORTED (9);
+                                              an order named in "cancel" comes back CANCELLED (8), nothing picked
   goods-in   POST <SBP>/kfx/goods-in-order    one "Goods-In Order Updated" per put-away task (the SOFTBOTs number a
                                               goods-in order <receipt>-<task id>), status Closed (6)
 
@@ -51,7 +52,8 @@ class Job:
     ref: str             # order number, or <receipt>-<task id>
     due: float
     short_percent: int
-    state: str = "pending"   # pending | sent | failed
+    cancel: bool = False
+    state: str = "pending"   # pending | sending | sent | failed
     sent_at: float | None = None
     error: str = ""
 
@@ -108,14 +110,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def goods_out_message(number: str, tasks: list[Task], short_percent: int) -> dict:
+def goods_out_message(number: str, tasks: list[Task], short_percent: int, cancel: bool = False) -> dict:
     lines = []
     for t in tasks:
         qty = t.qty - (t.qty_done or 0)
-        actual = _short(qty, short_percent)
+        actual = 0 if cancel else _short(qty, short_percent)
         lines.append({"Id": str(t.id), "Sku": t.item.sku if t.item else "", "UnitType": _unit(t.item),
-                      "Quantity": qty, "ActualQuantity": actual, "Status": 5 if actual >= qty else 9})
-    return {"TransactionId": str(uuid.uuid4()), "OrderNumber": number, "Status": 5, "Timestamp": _now(),
+                      "Quantity": qty, "ActualQuantity": actual, "Status": 8 if cancel else 5 if actual >= qty else 9})
+    return {"TransactionId": str(uuid.uuid4()), "OrderNumber": number, "Status": 8 if cancel else 5, "Timestamp": _now(),
             "UpdatedBy": "Mock KFX", "TotalLines": len(lines), "Lines": lines}
 
 
@@ -166,7 +168,7 @@ def send(job: Job, db: Session, client: httpx.Client) -> None:
         if not tasks:
             raise RuntimeError("nothing open any more for this order")
         _post(client, db, tasks[0].dispatch_endpoint_id, settings.mock_kfx_goods_out_path,
-              goods_out_message(job.ref, tasks, job.short_percent))
+              goods_out_message(job.ref, tasks, job.short_percent, job.cancel))
     else:
         task = _held_putaways(db).get(job.ref)
         if task is None:
@@ -176,8 +178,10 @@ def send(job: Job, db: Session, client: httpx.Client) -> None:
 
 
 def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, delay_min: float, delay_max: float,
-           short_percent: int, client: httpx.Client | None = None) -> dict:
-    """Schedule KFX's updates. Both None = everything KFX holds; name either list = only those. delay 0 = send now."""
+           short_percent: int, client: httpx.Client | None = None, cancel: list[str] | None = None) -> dict:
+    """Schedule KFX's updates. Both None = everything KFX holds; name either list = only those. delay 0 = send now.
+    Orders named in cancel come back cancelled by KFX instead of picked."""
+    cancel_set = set(cancel or [])
     h = held(db)
     if orders is not None or receipts is not None:
         orders, receipts = orders or [], receipts or []
@@ -193,10 +197,13 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
         for kind, refs in (("order", want_o), ("receipt", want_r)):
             for ref in refs:
                 old = STATE.jobs.get((kind, ref))
-                if old and (old.state == "pending" or (old.state == "sent" and now - (old.sent_at or 0) < RESEND_AFTER)):
+                if old and (old.state in ("pending", "sending") or (old.state == "sent" and now - (old.sent_at or 0) < RESEND_AFTER)):
                     continue
                 lo, hi = sorted((max(0.0, delay_min), max(0.0, delay_max)))
-                job = Job(kind, ref, now + random.uniform(lo, hi), max(0, min(100, short_percent)))
+                job = Job(kind, ref, now + random.uniform(lo, hi), max(0, min(100, short_percent)),
+                          cancel=kind == "order" and ref in cancel_set)
+                if delay_max <= 0:
+                    job.state = "sending"   # sent below, by this request: the background worker must not take it too
                 STATE.jobs[(kind, ref)] = job
                 jobs.append(job)
     sent = failed = 0
@@ -213,6 +220,7 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
                 client.close()
     return {"scheduled": len(jobs), "sent": sent, "failed": failed,
             "orders": [j.ref for j in jobs if j.kind == "order"], "receipts": [j.ref for j in jobs if j.kind == "receipt"],
+            "cancelled": [j.ref for j in jobs if j.cancel],
             "errors": [f"{j.ref}: {j.error}" for j in jobs if j.state == "failed"]}
 
 
@@ -241,7 +249,7 @@ def status() -> dict:
     with STATE.lock:
         jobs = list(STATE.jobs.values())
     failed = [j for j in jobs if j.state == "failed"]
-    return {"pending": sum(j.state == "pending" for j in jobs), "sent": sum(j.state == "sent" for j in jobs),
+    return {"pending": sum(j.state in ("pending", "sending") for j in jobs), "sent": sum(j.state == "sent" for j in jobs),
             "failed": len(failed), "last_error": f"{failed[-1].ref}: {failed[-1].error}" if failed else ""}
 
 

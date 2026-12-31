@@ -131,6 +131,35 @@ def test_not_taken_orders_are_not_finished_and_cancel(client, admin, sbp):
     assert not got
 
 
+def test_cancelled_order(client, admin, sbp):
+    got, ep_id = sbp
+    keep, _, picks1, _ = _released_order(client, admin)
+    gone, _, picks2, _ = _released_order(client, admin)
+    _hand_over(picks1 + picks2, ep_id)
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [keep, gone], "cancel": [gone]}).json()
+    assert r["sent"] == 2 and r["cancelled"] == [gone], r
+    by = {g["body"]["OrderNumber"]: g["body"] for g in got}
+    assert by[gone]["Status"] == 8 and all(line["Status"] == 8 and line["ActualQuantity"] == 0 for line in by[gone]["Lines"])
+    assert by[keep]["Status"] == 5 and all(line["Status"] == 5 for line in by[keep]["Lines"])
+
+
+def test_finish_now_is_not_sent_twice_by_the_worker(client, admin, sbp, monkeypatch):
+    """The request sends due-now jobs itself; the background worker running at the same moment must not send them too."""
+    got, ep_id = sbp
+    number, _, picks, _ = _released_order(client, admin)
+    _hand_over(picks, ep_id)
+    real_send = kfx_sim.send
+
+    def send_and_race(job, db, c):
+        with httpx.Client(timeout=5) as other:   # the worker wakes up while this request is still sending
+            assert kfx_sim.run_due(other) == 0
+        real_send(job, db, c)
+
+    monkeypatch.setattr(kfx_sim, "send", send_and_race)
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number]}).json()
+    assert r["sent"] == 1 and len(got) == 1
+
+
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/kfx-finish", headers=admin, json={}).status_code == 404

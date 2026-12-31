@@ -11,10 +11,11 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                pauses / resumes the API keys with that name: Dockyard answers 401 to them,
                                as if the SOFTBOT had the wrong key. The key making the call cannot be paused.
   POST /api/demo/kfx-finish    {"orders": [...] | null, "receipts": [...] | null, "delay_min": 0, "delay_max": 0,
-                                "short_percent": 0}
+                                "short_percent": 0, "cancel": ["ORD000041"]}
                                KFX finishes the orders / receipts it holds (both null = all; name one list = only those): Dockyard sends KFX's
                                "order updated" notifications to the SOFTBOT Platform, now or after a random delay
                                (services/kfx_sim.py). A receipt number stands for all of its put-away tasks.
+                               Orders in "cancel" come back cancelled by KFX (status 8, nothing picked).
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
 """
 from typing import Literal
@@ -52,6 +53,7 @@ class Finish(BaseModel):
     delay_min: float = Field(default=0, ge=0, le=3600)
     delay_max: float = Field(default=0, ge=0, le=3600)
     short_percent: int = Field(default=0, ge=0, le=100)
+    cancel: list[str] | None = Field(default=None, max_length=500)
 
 
 class KeyPause(BaseModel):
@@ -92,7 +94,8 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
 
 @router.post("/kfx-finish", dependencies=[Depends(enabled)])
 def kfx_finish(body: Finish, db: Session = Depends(get_db), _: User = Depends(supervisor)):
-    return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent)
+    return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent,
+                          cancel=body.cancel)
 
 
 @router.post("/kfx-finish/cancel", dependencies=[Depends(enabled)])
