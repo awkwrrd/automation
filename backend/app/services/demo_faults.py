@@ -1,0 +1,86 @@
+"""Demo tools: send one order to the SOFTBOT Platform with a mistake in it, then the corrected message.
+
+For the order tracker's "Bad order from the WMS" demo (WMS_DEMO_TOOLS=true): arm(order) before the order is released;
+when its hand-over message is queued, the first line loses its SKU (the SOFTBOT's schema check refuses it: the SBP
+answers 400, the run faults with the order number as its correlation id, and Dockyard marks the message FAILED with
+the SBP's answer). The good message is kept, and fix(order) puts it back on the same message and sends it again.
+Nothing is stored in the database: a restart forgets armed orders and kept messages.
+"""
+from __future__ import annotations
+
+import json
+import threading
+
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..models import MessageStatus, OutboundMessage, utcnow
+
+_lock = threading.Lock()
+_armed: dict[str, str] = {}          # order number -> fault ("missing_sku")
+_kept: dict[str, dict] = {}          # order number -> {message_id, good, bad, problem}
+HAND_OVER = ("order.released", "wave.released")
+
+
+def arm(order_number: str, fault: str = "missing_sku") -> None:
+    with _lock:
+        _armed[order_number] = fault
+
+
+def _drop_sku(body: dict) -> str | None:
+    lines = body.get("Lines") if isinstance(body, dict) else None
+    if not isinstance(lines, list) or not lines or not isinstance(lines[0], dict):
+        return None
+    line = lines[0]
+    key = next((k for k in line if k.lower() == "sku"), None)
+    if key is None:
+        return None
+    sku = line.pop(key)
+    return f"Line {line.get('LineNumber', 1)} was sent without its SKU ({sku}): \"{key}\" is required"
+
+
+def apply(msg: OutboundMessage) -> None:
+    """Called when a message is queued: damages the hand-over message of an armed order."""
+    if not settings.demo_tools or msg.event not in HAND_OVER or not msg.reference:
+        return
+    with _lock:
+        fault = _armed.get(msg.reference)
+    if not fault:
+        return
+    body = json.loads(msg.payload)
+    problem = _drop_sku(body)
+    if problem is None:
+        return
+    with _lock:
+        _armed.pop(msg.reference, None)
+        _kept[msg.reference] = {"message_id": msg.id, "good": msg.payload, "bad": json.dumps(body), "problem": problem}
+    msg.payload = json.dumps(body)
+
+
+def info(db: Session, order_number: str) -> dict | None:
+    with _lock:
+        k = _kept.get(order_number)
+    if not k:
+        return None
+    msg = db.get(OutboundMessage, k["message_id"])
+    return {"order": order_number, "message_id": k["message_id"], "problem": k["problem"],
+            "bad": json.loads(k["bad"]), "corrected": json.loads(k["good"]),
+            "status": msg.status if msg else None, "response_code": msg.response_code if msg else None,
+            "response_body": msg.response_body if msg else None}
+
+
+def fix(db: Session, order_number: str) -> dict | None:
+    """Put the good message back on the order's hand-over message and send it again (same delivery id)."""
+    out = info(db, order_number)
+    if out is None:
+        return None
+    msg = db.get(OutboundMessage, out["message_id"])
+    if msg is None:
+        return None
+    msg.payload = json.dumps(out["corrected"])
+    msg.status = MessageStatus.PENDING
+    msg.attempts = 0
+    msg.next_attempt_at = utcnow()
+    msg.last_error = None
+    out["status"] = msg.status
+    return out

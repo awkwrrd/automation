@@ -257,6 +257,9 @@ def enqueue(db: Session, endpoint: IntegrationEndpoint, event: str, reference: s
         wh = db.get(Warehouse, warehouse_id) if warehouse_id else None
         body = _envelope(msg, wh, data)
     msg.payload = json.dumps(shape(endpoint, body), default=str)
+    if settings.demo_tools:
+        from . import demo_faults
+        demo_faults.apply(msg)   # demo only: the "bad order" demo damages an armed order's message
     return msg
 
 
