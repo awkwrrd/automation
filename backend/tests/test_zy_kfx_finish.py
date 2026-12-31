@@ -1,0 +1,136 @@
+"""Demo tools: the mock KFX finishes the orders and receipts Dockyard handed over, by sending KFX's "order updated"
+notifications to the SOFTBOT Platform (here a fake one that records them)."""
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import httpx
+import pytest
+
+from app.config import settings
+from app.db import SessionLocal
+from app.models import IntegrationEndpoint, Task
+from app.services import kfx_sim
+
+
+@pytest.fixture()
+def sbp(monkeypatch):
+    got = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            got.append({"path": self.path, "key": self.headers.get("X-API-Key"), "body": json.loads(body)})
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(settings, "demo_tools", True)
+    monkeypatch.setattr(settings, "mock_kfx_sbp_url", "")
+    with SessionLocal() as db:
+        ep = IntegrationEndpoint(name=f"fake SBP {time.time()}", active=False, auth_type="HEADER", auth_header="X-API-Key",
+                                 auth_value="sbp-key", events="order.released",
+                                 url=f"http://127.0.0.1:{srv.server_address[1]}/api/poc/generic-wms/events")
+        db.add(ep)
+        db.commit()
+        ep_id = ep.id
+    kfx_sim.STATE.jobs.clear()
+    yield got, ep_id
+    srv.shutdown()
+    kfx_sim.STATE.jobs.clear()
+
+
+def _hand_over(task_ids, ep_id):
+    with SessionLocal() as db:
+        for tid in task_ids:
+            db.get(Task, tid).dispatch_endpoint_id = ep_id
+        db.commit()
+
+
+def _released_order(client, admin, qty=2):
+    item = [i for i in client.get("/api/items?active=true&limit=1000", headers=admin).json()["items"] if i["available"] >= qty][0]
+    o = client.post("/api/orders", headers=admin, json={"warehouse_id": 1, "channel": "MANUAL",
+                                                        "lines": [{"item_id": item["id"], "qty_ordered": qty}]}).json()
+    rel = client.post(f"/api/orders/{o['id']}/release", headers=admin).json()
+    tasks = [t["id"] for t in client.get(f"/api/tasks?order_id={o['id']}", headers=admin).json()["items"]]
+    if not tasks:  # older task listing without the order filter
+        with SessionLocal() as db:
+            tasks = [t.id for t in db.query(Task).filter(Task.order_id == o["id"]).all()]
+    return rel["number"], o["id"], tasks, item
+
+
+def _received_task(client, admin):
+    item = client.get("/api/items", headers=admin).json()["items"][0]
+    rcv = client.post("/api/inbound", headers=admin, json={
+        "order_type": "PO", "warehouse_id": 1, "lines": [{"item_id": item["id"], "qty_expected": 4}]}).json()
+    task = client.post(f"/api/inbound/{rcv['id']}/receive", headers=admin,
+                       json={"line_id": rcv["lines"][0]["id"], "qty": 4}).json()
+    return rcv["number"], task["id"], item
+
+
+def test_finish_now_sends_kfx_updates_for_order_and_receipt(client, admin, sbp):
+    got, ep_id = sbp
+    number, _, picks, item = _released_order(client, admin)
+    rcv, put, rcv_item = _received_task(client, admin)
+    _hand_over(picks + [put], ep_id)
+
+    st = client.get("/api/demo/status", headers=admin).json()["kfx_finish"]
+    assert st["held_orders"] >= 1 and st["held_receipts"] >= 1
+
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number], "receipts": [rcv]}).json()
+    assert r["scheduled"] == 2 and r["sent"] == 2 and r["failed"] == 0, r
+    out = [g for g in got if g["path"] == "/kfx/goods-out-order"][0]
+    assert out["key"] == "sbp-key"
+    b = out["body"]
+    assert b["OrderNumber"] == number and b["Status"] == 5 and b["TransactionId"]
+    assert sorted(int(line["Id"]) for line in b["Lines"]) == sorted(picks)
+    assert all(line["Status"] == 5 and line["ActualQuantity"] == line["Quantity"] and line["Sku"] == item["sku"]
+               and line["UnitType"] for line in b["Lines"])
+    gin = [g for g in got if g["path"] == "/kfx/goods-in-order"][0]["body"]
+    assert gin["OrderNumber"] == f"{rcv}-{put}" and gin["Status"] == 6 and gin["ContainerBarcode"]
+    assert gin["Lines"] == [{"Id": str(put), "Sku": rcv_item["sku"], "UnitType": gin["Lines"][0]["UnitType"],
+                             "Quantity": 4, "ActualQuantity": 4}]
+
+    # asking again straight away sends nothing twice
+    again = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number], "receipts": [rcv]}).json()
+    assert again["scheduled"] == 0 and len(got) == 2
+
+
+def test_delayed_finish_and_shorts(client, admin, sbp):
+    got, ep_id = sbp
+    number, _, picks, _ = _released_order(client, admin, qty=3)
+    _hand_over(picks, ep_id)
+    r = client.post("/api/demo/kfx-finish", headers=admin,
+                    json={"orders": [number], "receipts": [], "delay_min": 0.05, "delay_max": 0.1, "short_percent": 100}).json()
+    assert r["scheduled"] == 1 and r["sent"] == 0 and not got
+    assert client.get("/api/demo/status", headers=admin).json()["kfx_finish"]["pending"] == 1
+    time.sleep(0.2)
+    with httpx.Client(timeout=5) as c:
+        assert kfx_sim.run_due(c) == 1
+    b = got[0]["body"]
+    assert all(line["Status"] == 9 and line["ActualQuantity"] < line["Quantity"] for line in b["Lines"])
+    assert client.get("/api/demo/status", headers=admin).json()["kfx_finish"]["pending"] == 0
+
+
+def test_not_taken_orders_are_not_finished_and_cancel(client, admin, sbp):
+    got, ep_id = sbp
+    number, oid, picks, _ = _released_order(client, admin)
+    _hand_over(picks, ep_id)
+    client.post("/api/automation/rejections", headers=admin, json={"rejections": [{"reference": number, "reason": "x"}]})
+    assert number not in kfx_sim.held(SessionLocal())["orders"]
+    assert client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number]}).json()["scheduled"] == 0
+    client.post(f"/api/orders/{oid}/clear-exception", headers=admin)
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"orders": [number], "delay_min": 60, "delay_max": 60}).json()
+    assert r["scheduled"] == 1
+    assert client.post("/api/demo/kfx-finish/cancel", headers=admin).json()["cancelled"] == 1
+    assert not got
+
+
+def test_off_without_demo_tools(client, admin, monkeypatch):
+    monkeypatch.setattr(settings, "demo_tools", False)
+    assert client.post("/api/demo/kfx-finish", headers=admin, json={}).status_code == 404

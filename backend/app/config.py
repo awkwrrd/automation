@@ -45,6 +45,11 @@ class Settings:
         self.demo_tools: bool = _bool("WMS_DEMO_TOOLS", "false")
         self.mock_picking_url: str = os.getenv("MOCK_PICKING_URL", "http://mock-picking:9100").rstrip("/")
         self.mock_picking_api_key: str = os.getenv("MOCK_PICKING_API_KEY", "")
+        # mock KFX finishing orders (demo tools): where KFX's "order updated" notifications go. Empty = the address of
+        # the integration endpoint the task was handed over to (the SOFTBOT Platform), with that endpoint's sign-in
+        self.mock_kfx_sbp_url: str = os.getenv("MOCK_KFX_SBP_URL", "").rstrip("/")
+        self.mock_kfx_goods_out_path: str = os.getenv("MOCK_KFX_GOODS_OUT_PATH", "/kfx/goods-out-order")
+        self.mock_kfx_goods_in_path: str = os.getenv("MOCK_KFX_GOODS_IN_PATH", "/kfx/goods-in-order")
 
 
 settings = Settings()

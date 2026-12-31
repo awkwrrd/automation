@@ -13,6 +13,7 @@ from .routers import auth, automation, config_routes, shopify, counts, dashboard
 from . import support_views
 from .seed import seed
 from .services.dispatcher import dispatcher
+from .services.kfx_sim import worker as mock_kfx_worker
 from .services.shopify import scheduler as shopify_scheduler
 
 
@@ -29,9 +30,12 @@ async def lifespan(_: FastAPI):
         dispatcher.start()
     if settings.shopify_sync_enabled:
         shopify_scheduler.start()
+    if settings.demo_tools:
+        mock_kfx_worker.start()   # sends the mock KFX's scheduled "order updated" notifications (demo runs)
     yield
     dispatcher.stop()
     shopify_scheduler.stop()
+    mock_kfx_worker.stop()
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan,
