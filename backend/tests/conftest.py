@@ -31,8 +31,22 @@ from app.db import engine as _engine  # noqa: E402
 
 _MSSQL = MSDialect_pyodbc()
 _NOT_IN_SQL_SERVER = re.compile(r"\b(date|strftime|julianday|ifnull|group_concat|string_agg|ilike|date_trunc)\s*\(|"
-                                r"\bNULLS (FIRST|LAST)\b|\bLIMIT \d|\bILIKE\b", re.I)
+                                r"\bNULLS (FIRST|LAST)\b|\bLIMIT \d|\bILIKE\b|\bIS (NOT )?[01]\b", re.I)
 SQL_SERVER_PROBLEMS: list[str] = []
+
+
+def _ungrouped_column(stmt) -> str | None:
+    """SQL Server (unlike PostgreSQL) needs every plain selected column in the GROUP BY, even when the table's id is."""
+    from sqlalchemy.sql import Select
+    from sqlalchemy.sql.elements import ColumnClause, Label
+    if not isinstance(stmt, Select) or not stmt._group_by_clauses:
+        return None
+    grouped = {str(c.compile(dialect=_MSSQL)) for c in stmt._group_by_clauses}
+    for col in stmt.selected_columns:
+        e = col.element if isinstance(col, Label) else col
+        if isinstance(e, ColumnClause) and str(e.compile(dialect=_MSSQL)) not in grouped:
+            return f"{e} is selected but not in the GROUP BY"
+    return None
 
 
 @event.listens_for(_engine, "before_execute")
@@ -44,6 +58,10 @@ def _compile_for_sql_server(conn, clause, multiparams, params, execution_options
     except Exception as e:  # noqa: BLE001
         SQL_SERVER_PROBLEMS.append(f"{type(e).__name__}: {e}")
         raise AssertionError(f"SQL Server cannot run this statement: {e}") from e
+    bad_group = _ungrouped_column(clause)
+    if bad_group:
+        SQL_SERVER_PROBLEMS.append(bad_group)
+        raise AssertionError(f"SQL Server: {bad_group}: {sql[:300]}")
     m = _NOT_IN_SQL_SERVER.search(sql)
     if m:
         SQL_SERVER_PROBLEMS.append(f"{m.group(0)!r} in: {sql[:300]}")

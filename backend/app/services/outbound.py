@@ -1,7 +1,7 @@
 """Outbound flow: allocate -> release (pick tasks) -> pick -> pack -> ship."""
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from ..errors import WMSError
@@ -83,8 +83,8 @@ def allocate(db: Session, order: OutboundOrder, username: str) -> int:
                 InventoryBalance.status == InventoryStatus.AVAILABLE,
                 InventoryBalance.qty_on_hand > InventoryBalance.qty_allocated,
                 Location.warehouse_id == order.warehouse_id,
-                Location.pickable.is_(True),
-                Location.active.is_(True),
+                Location.pickable == true(),
+                Location.active == true(),
             )
             .order_by(
                 InventoryBalance.expiration_date.is_(None),

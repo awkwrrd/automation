@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session, joinedload
 
 from ..db import day, get_db
@@ -27,7 +27,7 @@ def dashboard(warehouse_id: int | None = None, db: Session = Depends(get_db)):
     )).all())
     units = db.scalar(wh(select(func.coalesce(func.sum(InventoryBalance.qty_on_hand), 0))
                          .join(Location, Location.id == InventoryBalance.location_id), Location.warehouse_id))
-    loc_total = db.scalar(wh(select(func.count(Location.id)).where(Location.active.is_(True)), Location.warehouse_id))
+    loc_total = db.scalar(wh(select(func.count(Location.id)).where(Location.active == true()), Location.warehouse_id))
     loc_used = db.scalar(wh(select(func.count(func.distinct(InventoryBalance.location_id)))
                             .join(Location, Location.id == InventoryBalance.location_id)
                             .where(InventoryBalance.qty_on_hand > 0), Location.warehouse_id))
@@ -47,12 +47,12 @@ def dashboard(warehouse_id: int | None = None, db: Session = Depends(get_db)):
         select(Item.id, Item.sku, Item.name, Item.reorder_point, Item.reorder_qty,
                func.coalesce(s.c.available, 0).label("available"))
         .outerjoin(s, s.c.item_id == Item.id)
-        .where(Item.active.is_(True), Item.reorder_point > 0, func.coalesce(s.c.available, 0) <= Item.reorder_point)
+        .where(Item.active == true(), Item.reorder_point > 0, func.coalesce(s.c.available, 0) <= Item.reorder_point)
         .order_by(func.coalesce(s.c.available, 0)).limit(10)
     ).mappings().all()
     low_count = db.scalar(select(func.count()).select_from(
         select(Item.id).outerjoin(s, s.c.item_id == Item.id)
-        .where(Item.active.is_(True), Item.reorder_point > 0, func.coalesce(s.c.available, 0) <= Item.reorder_point)
+        .where(Item.active == true(), Item.reorder_point > 0, func.coalesce(s.c.available, 0) <= Item.reorder_point)
         .subquery()))
 
     # daily throughput (last 7 days): units received vs shipped
@@ -79,7 +79,7 @@ def dashboard(warehouse_id: int | None = None, db: Session = Depends(get_db)):
 
     open_statuses = [s for s in OrderStatus if s not in (OrderStatus.SHIPPED, OrderStatus.CANCELLED)]
     return {
-        "skus": db.scalar(select(func.count(Item.id)).where(Item.active.is_(True))),
+        "skus": db.scalar(select(func.count(Item.id)).where(Item.active == true())),
         "units_on_hand": int(units or 0),
         "locations_total": loc_total, "locations_used": loc_used,
         "open_orders": sum(orders_by_status.get(s, 0) for s in open_statuses),

@@ -1,6 +1,6 @@
 from typing import TypeVar
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from ..db import Base
@@ -41,7 +41,7 @@ def get_or_404(db: Session, model: type[T], obj_id: int, label: str | None = Non
 def first_location_of_type(db: Session, warehouse_id: int, loc_type: LocationType) -> Location | None:
     return db.scalar(
         select(Location)
-        .where(Location.warehouse_id == warehouse_id, Location.location_type == loc_type, Location.active.is_(True))
+        .where(Location.warehouse_id == warehouse_id, Location.location_type == loc_type, Location.active == true())
         .order_by(Location.pick_sequence, Location.code)
         .limit(1)
     )

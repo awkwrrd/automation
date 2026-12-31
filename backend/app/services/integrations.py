@@ -7,7 +7,7 @@ lost and never sent for a change that was rolled back. `dispatcher.py` delivers 
 import json
 from collections.abc import Callable, Iterable
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -192,7 +192,7 @@ def sample_order_message(db: Session, warehouse_id: int | None) -> dict:
     """Realistic but clearly fake order (IsTest=true, OrderNumber TEST-0001) for the Test/Preview buttons.
     Uses real items so UnitType etc. look like production data; never a real order."""
     wh = db.get(Warehouse, warehouse_id) if warehouse_id else db.scalar(select(Warehouse).order_by(Warehouse.id))
-    items = db.scalars(select(Item).where(Item.active.is_(True)).order_by(Item.id).limit(2)).all()
+    items = db.scalars(select(Item).where(Item.active == true()).order_by(Item.id).limit(2)).all()
     lines = [{"LineNumber": i, "ExternalLineId": None, **_p_item(it), "Quantity": i, "QuantityToPick": i,
               "Tasks": [{"TaskId": 0, "TaskType": "PICK", "Quantity": i, "LotNumber": None,
                          "FromLocation": {"Code": "TEST-LOC", "Zone": None, "Type": "BIN", "Aisle": None, "Bay": None,
@@ -232,7 +232,7 @@ def is_order_format(ep: IntegrationEndpoint) -> bool:
 
 # ------------------------------------------------------------------ routing
 def endpoints_for(db: Session, event: str, warehouse_id: int | None) -> list[IntegrationEndpoint]:
-    eps = db.scalars(select(IntegrationEndpoint).where(IntegrationEndpoint.active.is_(True))
+    eps = db.scalars(select(IntegrationEndpoint).where(IntegrationEndpoint.active == true())
                      .order_by(IntegrationEndpoint.id)).all()
     return [e for e in eps if event in e.event_list and (e.warehouse_id is None or e.warehouse_id == warehouse_id)]
 

@@ -26,7 +26,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
@@ -668,7 +668,7 @@ def tick(now: datetime | None = None) -> None:
     now = now or utcnow()
     with SessionLocal() as db:
         stores = [(s.id, s.fulfill_on_ship, s.import_orders, s.push_inventory, s.last_sync_at, s.poll_minutes)
-                  for s in db.scalars(select(ShopifyStore).where(ShopifyStore.active.is_(True)))]
+                  for s in db.scalars(select(ShopifyStore).where(ShopifyStore.active == true()))]
     for sid, fulfill, orders, inventory, last, poll in stores:
         if fulfill:
             run_job(sid, "FULFILLMENTS", "SCHEDULED", process_fulfillments, log_if_idle=False)
