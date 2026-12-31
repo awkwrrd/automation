@@ -1,7 +1,47 @@
-# One-command stack: PostgreSQL + WMS.  `docker compose up --build`  ->  http://localhost:8000
+# One-command stack: SQL Server Express + WMS.  `docker compose up -d --build`  ->  http://localhost:8000
+# Needs a .env next to this file with the SQL Server passwords (see .env.example) and COMPOSE_PROFILES:
+#   COMPOSE_PROFILES=mssql            SQL Server (default)
+#   COMPOSE_PROFILES=postgres         PostgreSQL instead (also set DOCKYARD_DATABASE_URL, see .env.example)
+#   COMPOSE_PROFILES=mssql,postgres   both, e.g. while moving the data (docs/SQL_SERVER.md)
 services:
+  # SQL Server 2022 Express (free; 10 GB per database, plenty for Dockyard). Needs about 2 GB of RAM.
+  # Port 1433 is for SQL Server Management Studio; keep it off the internet (no Funnel / port forwarding).
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["mssql"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Express
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-}
+    ports: ["${MSSQL_PORT:-1433}:1433"]
+    volumes: [mssqldata:/var/opt/mssql]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      retries: 30
+      start_period: 20s
+  # Creates the wms database and the wms / wms_support logins (deploy/mssql/init.sql), then exits.
+  mssql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["mssql"]
+    depends_on:
+      mssql: { condition: service_healthy }
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-}
+      MSSQL_WMS_PASSWORD: ${MSSQL_WMS_PASSWORD:-}
+      MSSQL_SUPPORT_PASSWORD: ${MSSQL_SUPPORT_PASSWORD:-}
+    volumes: ["./deploy/mssql:/init:ro"]
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >-
+        /opt/mssql-tools18/bin/sqlcmd -C -S mssql -U sa -P "$$MSSQL_SA_PASSWORD" -b -i /init/init.sql
+        -v WMS_PASSWORD="$$MSSQL_WMS_PASSWORD" SUPPORT_PASSWORD="$$MSSQL_SUPPORT_PASSWORD"
+    restart: "no"
+  # PostgreSQL, kept as an option (COMPOSE_PROFILES=postgres). Its data stays in the pgdata volume.
   db:
     image: postgres:16-alpine
+    profiles: ["postgres"]
     environment:
       POSTGRES_USER: wms
       POSTGRES_PASSWORD: wms
@@ -17,9 +57,11 @@ services:
     ports: ["8000:8000"]
     restart: unless-stopped
     depends_on:
-      db: { condition: service_healthy }
+      mssql-init: { condition: service_completed_successfully, required: false }
+      db: { condition: service_healthy, required: false }
     environment:
-      WMS_DATABASE_URL: postgresql+psycopg://wms:wms@db:5432/wms
+      # SQL Server by default; for PostgreSQL set DOCKYARD_DATABASE_URL=postgresql+psycopg://wms:wms@db:5432/wms
+      WMS_DATABASE_URL: ${DOCKYARD_DATABASE_URL:-mssql+pyodbc://wms:${MSSQL_WMS_PASSWORD:-}@mssql:1433/wms?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes&MARS_Connection=yes}
       WMS_SECRET_KEY: ${WMS_SECRET_KEY:-change-me}
       WMS_ADMIN_PASSWORD: ${WMS_ADMIN_PASSWORD:-admin}
       WMS_SEED_DEMO_DATA: ${WMS_SEED_DEMO_DATA:-true}
@@ -27,6 +69,17 @@ services:
       WMS_PUBLIC_URL: ${WMS_PUBLIC_URL:-http://localhost:8000}
     # lets the container reach services on the host PC as http://host.docker.internal:<port>
     extra_hosts: ["host.docker.internal:host-gateway"]
+  # Runs the test suite against SQL Server, in its own wms_test database (never the live wms database):
+  #   docker compose run --rm wms-test
+  wms-test:
+    build: .
+    profiles: ["test"]
+    depends_on:
+      mssql-init: { condition: service_completed_successfully }
+    environment:
+      WMS_DATABASE_URL: mssql+pyodbc://wms:${MSSQL_WMS_PASSWORD:-}@mssql:1433/wms_test?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes&MARS_Connection=yes
+      WMS_TEST_RESET_DB: "1"
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
   # Stand-in picking system (KFX / AutoStore) for proofs of concept: answers 200 to whatever the
   # outbound SOFTBOT POSTs and lists the messages at http://localhost:9100
   mock-picking:
@@ -50,4 +103,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  mssqldata:
   pgdata:

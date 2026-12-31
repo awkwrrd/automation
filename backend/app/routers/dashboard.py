@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from ..db import get_db
+from ..db import day, get_db
 from ..deps import current_user
 from ..models import (InboundOrder, InboundStatus, InventoryBalance, InventoryTransaction, Item, Location,
                       OrderStatus, OutboundOrder, Task, TaskStatus, TxnType, utcnow)
@@ -57,11 +57,12 @@ def dashboard(warehouse_id: int | None = None, db: Session = Depends(get_db)):
 
     # daily throughput (last 7 days): units received vs shipped
     daily = {}
+    txn_day = day(InventoryTransaction.created_at)
     for t, d, q in db.execute(wh(
-        select(InventoryTransaction.txn_type, func.date(InventoryTransaction.created_at), func.sum(InventoryTransaction.qty))
+        select(InventoryTransaction.txn_type, txn_day, func.sum(InventoryTransaction.qty))
         .where(InventoryTransaction.created_at >= since,
                InventoryTransaction.txn_type.in_((TxnType.RECEIVE, TxnType.SHIP)))
-        .group_by(InventoryTransaction.txn_type, func.date(InventoryTransaction.created_at)),
+        .group_by(InventoryTransaction.txn_type, txn_day),
         InventoryTransaction.warehouse_id)).all():
         key = str(d)
         daily.setdefault(key, {"date": key, "received": 0, "shipped": 0})

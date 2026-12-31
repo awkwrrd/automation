@@ -40,9 +40,12 @@ def reset_operational() -> dict[str, int]:
 
 
 def reset_all() -> None:
+    from . import support_views
     from .seed import seed
+    support_views.drop(engine)
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    support_views.install(engine)
     with SessionLocal() as db:
         seed(db)
         db.commit()
