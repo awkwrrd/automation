@@ -601,6 +601,8 @@ class MessageOut(ORM):
     response_code: int | None
     last_error: str | None
     created_at: datetime
+    # the picking system did not take the order / receipt this message sent (re-send it); see /automation/rejections
+    not_taken: str | None = None
 
 
 class MessageDetail(MessageOut):

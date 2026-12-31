@@ -29,7 +29,7 @@ export default function MessageLog() {
           <SearchBox value={q} onChange={(v) => { setQ(v); setOffset(0); }} placeholder="Reference (wave / order #) or error" />
           <Select value={endpoint} onChange={(e) => { setEndpoint(e.target.value); setOffset(0); }} placeholder="All endpoints" options={(eps.data ?? []).map((e) => ({ value: e.id, label: e.name }))} />
           <Select value={event} onChange={(e) => { setEvent(e.target.value); setOffset(0); }} placeholder="All events" options={(events.data ?? []).map((e) => ({ value: e.value, label: e.value }))} />
-          <Select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }} placeholder="All statuses" options={["PENDING", "SENT", "FAILED", "CANCELLED"]} />
+          <Select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }} placeholder="All statuses" options={["PENDING", "SENT", "FAILED", "CANCELLED", { value: "NOT_TAKEN", label: "Not taken - re-send" }]} />
         </div>
         <DataTable rows={data?.items} loading={loading} rowKey={(m) => m.id} onRowClick={async (m) => setOpen(await api.get<OutMessage>(`/automation/messages/${m.id}`))}
           empty="No messages yet" columns={[
@@ -38,10 +38,10 @@ export default function MessageLog() {
           { key: "ep", header: "Endpoint", render: (m) => m.endpoint_name },
           { key: "ev", header: "Event", render: (m) => <span className="mono">{m.event}</span> },
           { key: "r", header: "Reference", render: (m) => m.reference ?? "" },
-          { key: "s", header: "Status", render: (m) => <Pill value={m.status} /> },
+          { key: "s", header: "Status", render: (m) => <><Pill value={m.status} />{m.not_taken && <> <span title={`${m.not_taken}. Fix the cause, then open this message and Re-send it.`}><Pill value="NOT TAKEN" tone="bad" raw /></span></>}</> },
           { key: "a", header: "Attempts", align: "right", render: (m) => m.attempts },
           { key: "code", header: "HTTP", align: "right", render: (m) => m.response_code ?? "" },
-          { key: "err", header: "Last error / next try", render: (m) => m.status === "PENDING" && m.attempts > 0 ? <span className="muted">{m.last_error} · retry {fmtDateTime(m.next_attempt_at)}</span> : <span className="qty-neg">{m.last_error ?? ""}</span> },
+          { key: "err", header: "Last error / next try", render: (m) => m.status === "PENDING" && m.attempts > 0 ? <span className="muted">{m.last_error} · retry {fmtDateTime(m.next_attempt_at)}</span> : <span className="qty-neg">{m.last_error ?? m.not_taken ?? ""}</span> },
         ]} />
         <Pager total={data?.total ?? 0} limit={limit} offset={offset} onChange={setOffset} />
       </Card>
@@ -68,6 +68,7 @@ function MessageModal({ msg, onClose, onChanged }: { msg: OutMessage; onClose: (
         <dt>Endpoint</dt><dd>{msg.endpoint_name}</dd>
         <dt>Status</dt><dd><Pill value={msg.status} /> after {msg.attempts} attempt(s){msg.response_code ? ` · HTTP ${msg.response_code}` : ""}</dd>
         {msg.last_error && <><dt>Last error</dt><dd className="qty-neg">{msg.last_error}</dd></>}
+        {msg.not_taken && <><dt>Not taken</dt><dd className="qty-neg">{msg.not_taken}. Fix the cause, then Re-send this message: Dockyard clears the mark and the picking system gets it again.</dd></>}
         <dt>Sent</dt><dd>{fmtDateTime(msg.sent_at)}</dd>
       </dl>
       <div className="field-label">Payload</div>

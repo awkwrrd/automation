@@ -74,3 +74,37 @@ def test_resend_from_message_log_clears_the_exception(client, admin):
     with SessionLocal() as db:  # don't leave a pending message for later tests
         db.get(OutboundMessage, mid).status = MessageStatus.CANCELLED
         db.commit()
+
+
+def test_message_log_shows_not_taken_and_filters_it(client, admin):
+    from app.db import SessionLocal
+    from app.models import IntegrationEndpoint, MessageStatus, OutboundMessage
+    o = _order(client, admin)
+    with SessionLocal() as db:
+        ep = IntegrationEndpoint(name="not taken test", url="http://127.0.0.1:9/x", events="order.released", active=False)
+        db.add(ep)
+        db.flush()
+        handover = OutboundMessage(endpoint_id=ep.id, event="order.released", reference=o["number"], payload="{}",
+                                   status=MessageStatus.SENT)
+        other = OutboundMessage(endpoint_id=ep.id, event="task.cancelled", reference=o["number"], payload="{}",
+                                status=MessageStatus.SENT)
+        db.add_all([handover, other])
+        db.commit()
+        hid, oid = handover.id, other.id
+    client.post("/api/automation/rejections", headers=admin, json={"rejections": [
+        {"reference": o["number"], "reason": "error 3012 - Order Number already exists"}]})
+
+    items = {m["id"]: m for m in client.get("/api/automation/messages", headers=admin).json()["items"]}
+    assert items[hid]["not_taken"] == "KFX did not take it: error 3012 - Order Number already exists"
+    assert items[oid]["not_taken"] is None  # only the hand-over is the one to re-send
+    only = client.get("/api/automation/messages?status=NOT_TAKEN", headers=admin).json()
+    assert [m["id"] for m in only["items"]] == [hid] and only["total"] == 1
+    assert client.get(f"/api/automation/messages/{hid}", headers=admin).json()["not_taken"]
+
+    r = client.post(f"/api/automation/messages/{hid}/retry", headers=admin).json()
+    assert r["not_taken"] is None
+    assert client.get("/api/automation/messages?status=NOT_TAKEN", headers=admin).json()["total"] == 0
+    with SessionLocal() as db:
+        for mid in (hid, oid):
+            db.get(OutboundMessage, mid).status = MessageStatus.CANCELLED
+        db.commit()

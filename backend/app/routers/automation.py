@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session, joinedload
 from ..db import get_db
 from ..deps import current_user, require_role
 from ..errors import WMSError
-from ..models import (ApiKey, AuthType, IntegrationEndpoint, IntegrationEvent, Location, MessageStatus,
-                      OutboundMessage, Role, Task, User, utcnow)
+from ..models import (ApiKey, AuthType, InboundOrder, IntegrationEndpoint, IntegrationEvent, Location, MessageStatus,
+                      OutboundMessage, OutboundOrder, Role, Task, User, utcnow)
 from ..schemas import (ApiKeyCreated, ApiKeyIn, ApiKeyOut, ConfirmationResult, ConfirmationsIn, EndpointIn,
                        EndpointOut, MessageDetail, MessageOut, Page, RejectionResult, RejectionsIn)
 from ..security import new_api_key
@@ -169,9 +169,41 @@ def preview_endpoint(body: EndpointIn, db: Session = Depends(get_db), user: User
 
 
 # ------------------------------------------------------------------ message log
-def _msg_out(m: OutboundMessage, detail: bool = False):
+# messages that hand an order / receipt to the picking system: they are the ones to re-send when it did not take it
+HANDOVER_EVENTS = (IntegrationEvent.ORDER_RELEASED, IntegrationEvent.WAVE_RELEASED, IntegrationEvent.PUTAWAY_CREATED)
+
+
+def _not_taken(db: Session, refs: set[str]) -> dict[str, str]:
+    """reference -> the order's / receipt's 'did not take it' note, for references that have one."""
+    refs = {r for r in refs if r}
+    if not refs:
+        return {}
+    out = dict(db.execute(select(InboundOrder.number, InboundOrder.exception)
+                          .where(InboundOrder.number.in_(refs), InboundOrder.exception.is_not(None))).all())
+    out.update(db.execute(select(OutboundOrder.number, OutboundOrder.exception)
+                          .where(OutboundOrder.number.in_(refs), OutboundOrder.exception.is_not(None))).all())
+    return out
+
+
+def _latest_handovers():
+    """The newest hand-over message per reference: the one to re-send (older ones are history)."""
+    return (select(func.max(OutboundMessage.id)).where(OutboundMessage.event.in_(HANDOVER_EVENTS))
+            .group_by(OutboundMessage.reference))
+
+
+def _marks(db: Session, msgs: list[OutboundMessage]) -> dict[int, str]:
+    """message id -> 'did not take it' note, for the newest hand-over of each marked order / receipt."""
+    notes = _not_taken(db, {m.reference for m in msgs if m.event in HANDOVER_EVENTS})
+    if not notes:
+        return {}
+    latest = set(db.scalars(_latest_handovers().where(OutboundMessage.reference.in_(notes))))
+    return {m.id: notes[m.reference] for m in msgs if m.id in latest and m.reference in notes}
+
+
+def _msg_out(m: OutboundMessage, detail: bool = False, marks: dict[int, str] | None = None):
     out = (MessageDetail if detail else MessageOut).model_validate(m)
     out.endpoint_name = m.endpoint.name if m.endpoint else ""
+    out.not_taken = (marks or {}).get(m.id)
     return out
 
 
@@ -181,19 +213,25 @@ def list_messages(endpoint_id: int | None = None, status: str | None = None, eve
     stmt = select(OutboundMessage).options(joinedload(OutboundMessage.endpoint)).order_by(OutboundMessage.id.desc())
     if endpoint_id:
         stmt = stmt.where(OutboundMessage.endpoint_id == endpoint_id)
-    if status:
+    if status == "NOT_TAKEN":  # hand-overs whose order / receipt the picking system did not take: re-send these
+        marked = select(OutboundOrder.number).where(OutboundOrder.exception.is_not(None)).union(
+            select(InboundOrder.number).where(InboundOrder.exception.is_not(None)))
+        stmt = stmt.where(OutboundMessage.reference.in_(marked), OutboundMessage.id.in_(_latest_handovers()))
+    elif status:
         stmt = stmt.where(OutboundMessage.status == status)
     if event:
         stmt = stmt.where(OutboundMessage.event == event)
     if q:
         stmt = stmt.where(or_(OutboundMessage.reference.ilike(like(q)), OutboundMessage.last_error.ilike(like(q))))
     rows, total = paginate(db, stmt, limit, offset)
-    return Page(items=[_msg_out(r[0]) for r in rows], total=total)
+    marks = _marks(db, [r[0] for r in rows])
+    return Page(items=[_msg_out(r[0], marks=marks) for r in rows], total=total)
 
 
 @router.get("/messages/{msg_id}", response_model=MessageDetail, dependencies=[Depends(require_role(Role.SUPERVISOR))])
 def get_message(msg_id: int, db: Session = Depends(get_db)):
-    return _msg_out(get_or_404(db, OutboundMessage, msg_id, "Message"), detail=True)
+    m = get_or_404(db, OutboundMessage, msg_id, "Message")
+    return _msg_out(m, detail=True, marks=_marks(db, [m]))
 
 
 @router.post("/messages/{msg_id}/retry", response_model=MessageDetail, dependencies=[Depends(require_role(Role.SUPERVISOR))])

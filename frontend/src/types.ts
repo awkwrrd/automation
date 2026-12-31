@@ -109,6 +109,7 @@ export interface OutMessage {
   id: number; endpoint_id: number; endpoint_name: string; event: string; reference: string | null; status: string;
   attempts: number; next_attempt_at: string | null; last_attempt_at: string | null; sent_at: string | null;
   response_code: number | null; last_error: string | null; created_at: string; payload?: string; response_body?: string | null;
+  not_taken?: string | null;
 }
 export interface ApiKey {
   id: number; name: string; user_id: number; username: string; prefix: string; active: boolean;
