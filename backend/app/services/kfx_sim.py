@@ -53,7 +53,7 @@ class Job:
     due: float
     short_percent: int
     cancel: bool = False
-    state: str = "pending"   # pending | sent | failed
+    state: str = "pending"   # pending | sending | sent | failed
     sent_at: float | None = None
     error: str = ""
 
@@ -197,11 +197,13 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
         for kind, refs in (("order", want_o), ("receipt", want_r)):
             for ref in refs:
                 old = STATE.jobs.get((kind, ref))
-                if old and (old.state == "pending" or (old.state == "sent" and now - (old.sent_at or 0) < RESEND_AFTER)):
+                if old and (old.state in ("pending", "sending") or (old.state == "sent" and now - (old.sent_at or 0) < RESEND_AFTER)):
                     continue
                 lo, hi = sorted((max(0.0, delay_min), max(0.0, delay_max)))
                 job = Job(kind, ref, now + random.uniform(lo, hi), max(0, min(100, short_percent)),
                           cancel=kind == "order" and ref in cancel_set)
+                if delay_max <= 0:
+                    job.state = "sending"   # sent below, by this request: the background worker must not take it too
                 STATE.jobs[(kind, ref)] = job
                 jobs.append(job)
     sent = failed = 0
@@ -247,7 +249,7 @@ def status() -> dict:
     with STATE.lock:
         jobs = list(STATE.jobs.values())
     failed = [j for j in jobs if j.state == "failed"]
-    return {"pending": sum(j.state == "pending" for j in jobs), "sent": sum(j.state == "sent" for j in jobs),
+    return {"pending": sum(j.state in ("pending", "sending") for j in jobs), "sent": sum(j.state == "sent" for j in jobs),
             "failed": len(failed), "last_error": f"{failed[-1].ref}: {failed[-1].error}" if failed else ""}
 
 
