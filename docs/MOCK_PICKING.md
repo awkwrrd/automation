@@ -113,7 +113,10 @@ it sends KFX's "order updated" notifications to the SOFTBOT Platform, the same c
   back CANCELLED (order and lines status 8, nothing picked): the SOFTBOTs confirm its tasks with quantity 0, so
   Dockyard closes them and releases the stock.
 - **Goods-in:** one "Goods-In Order Updated" per put-away task on `POST <SBP>/kfx/goods-in-order`, order number
-  `<receipt>-<task id>` as the SOFTBOTs number it, status Closed.
+  `<receipt>-<task id>` as the SOFTBOTs number it, status Closed. Per task (`outcomes`): `short` (a third fewer put away),
+  `cancel` (Cancelled, nothing put away), `over` (2 more than sent, a top-off), `steps` (first a "Goods-In Line
+  Partially Updated" on `/kfx/goods-in-line/partial` with about half, the final update 8 seconds later). With the
+  put-away SOFTBOT's `close`, Dockyard closes the task and flags the receipt for short, cancelled and over.
 - **Where to:** the address (scheme and host) of the integration endpoint the task went to, with that endpoint's
   sign-in, because the SOFTBOT Platform takes the same sign-in on all its HTTP endpoints. Override with
   `MOCK_KFX_SBP_URL` (and `MOCK_KFX_GOODS_OUT_PATH`, `MOCK_KFX_GOODS_IN_PATH`) if KFX's endpoints are elsewhere.
@@ -121,7 +124,8 @@ it sends KFX's "order updated" notifications to the SOFTBOT Platform, the same c
 ```
 POST /api/demo/kfx-finish   {"orders": ["ORD000041"], "receipts": ["RCV000012"],     (both left out = everything held)
                              "delay_min": 20, "delay_max": 90, "short_percent": 10,  (delay 0 = send now)
-                             "cancel": ["ORD000042"]}                                 (KFX cancels these orders)
+                             "cancel": ["ORD000042"],                                 (KFX cancels these orders)
+                             "outcomes": {"RCV000012-41": "short", "RCV000012-42": "steps"}}
 POST /api/demo/kfx-finish/cancel                                                     (drop what is not sent yet)
 GET  /api/demo/status       "kfx_finish": {pending, sent, failed, last_error, held_orders, held_receipts}
 ```

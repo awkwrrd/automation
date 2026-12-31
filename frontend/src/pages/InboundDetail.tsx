@@ -36,6 +36,19 @@ export default function InboundDetail() {
           }}>Clear</button>}
         </div>
       )}
+      {r?.putaway_issue && (
+        <div className="notice" style={{ display: "flex", gap: 12, alignItems: "center", borderColor: "#e09b00", background: "#fff8e6" }}>
+          <div style={{ flex: 1 }}>
+            <b>Put-away did not match what was received</b> <span className="muted">({fmtDateTime(r.putaway_issue_at)})</span>
+            <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{r.putaway_issue.split("; ").map((x, i) => <li key={i}>{x}</li>)}</ul>
+            <span className="muted">Units left at the dock are still in stock there: put them away, move them or adjust them, then clear this note.
+              Extra units were added to stock with reason PUTAWAY_OVER (see Transactions).</span>
+          </div>
+          {can("SUPERVISOR") && <button className="btn" disabled={busy} onClick={async () => {
+            await run(() => api.post(`/inbound/${id}/clear-putaway-issue`), "Put-away note cleared"); reload();
+          }}>Clear</button>}
+        </div>
+      )}
       {lastTask && (
         <div className="notice">
           Received {lastTask.qty} × {lastTask.item.sku} to <b>{lastTask.from_location?.code}</b>. Putaway task #{lastTask.id} created

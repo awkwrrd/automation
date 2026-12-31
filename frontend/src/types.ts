@@ -51,6 +51,7 @@ export interface Inbound {
   supplier: { id: number; code: string; name: string } | null; reference: string | null; expected_date: string | null;
   created_at: string; qty_expected: number; qty_received: number; notes?: string | null; closed_at?: string | null;
   exception?: string | null; exception_at?: string | null;
+  putaway_issue?: string | null; putaway_issue_at?: string | null;
   lines?: InboundLine[];
 }
 

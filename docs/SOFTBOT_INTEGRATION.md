@@ -291,6 +291,14 @@ Response (one result per confirmation, applied independently):
   put-away where automation stored nothing. The tasks stay open.
 - A pick the automation cancelled is confirmed with `qty: 0` (as a short pick): the task closes and the
   reservation is released, so the order can be re-allocated or handled by hand.
+- `"close": true` on a put-away: the automation is done with the task, whatever it put away. The task closes
+  (COMPLETE, or CANCELLED when `qty` is 0) and the receipt shows a **put-away issue** until a supervisor clears it:
+  - less than sent: what was put away moves; the rest stays at the dock ("Put away 3 of 5 SKU (task 41): 2 left at
+    DOCK-01");
+  - nothing (`qty: 0`): the stock stays at the dock;
+  - more than sent (e.g. a top-off): everything moves and the extra units are added at the destination as an
+    adjustment with reason `PUTAWAY_OVER` ("Put away 2 more SKU than sent (task 41): added to stock at A-04-02").
+  Without `close`, a short put-away stays IN_PROGRESS and `qty: 0` is refused, as before.
 - Picks must drop to a STAGING location. Once all picks are done the order is `PICKED` and appears in *Pack & Ship*.
 - All other APIs (inventory lookups, `GET /api/tasks?assigned_to=SOFTBOT&open_only=true` to reconcile, etc.)
   also accept the API key. Full interactive reference: `http://<wms>/docs`.

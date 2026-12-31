@@ -9,7 +9,11 @@ SOFTBOT Platform endpoints KFX would call:
                                               into the task confirmation), status COMPLETED (5) or SHORTED (9);
                                               an order named in "cancel" comes back CANCELLED (8), nothing picked
   goods-in   POST <SBP>/kfx/goods-in-order    one "Goods-In Order Updated" per put-away task (the SOFTBOTs number a
-                                              goods-in order <receipt>-<task id>), status Closed (6)
+                                              goods-in order <receipt>-<task id>), status Closed (6). Outcomes per
+                                              task ("outcomes"): short (fewer put away), cancel (Cancelled 9, nothing
+                                              put away), over (2 more than sent, a top-off), steps (first a "Goods-In
+                                              Line Partially Updated" on /kfx/goods-in-line/partial with about half,
+                                              the final update STEP_SECONDS later)
 
 Where to: MOCK_KFX_SBP_URL if set, else the address (scheme + host) of the integration endpoint the task was handed
 over to, with that endpoint's own sign-in (Bearer / Basic / header): the SOFTBOT Platform takes the same sign-in on
@@ -44,6 +48,8 @@ log = logging.getLogger("wms.kfx_sim")
 
 OPEN = (TaskStatus.OPEN, TaskStatus.IN_PROGRESS)
 RESEND_AFTER = 120  # seconds: a finished-but-still-open order is not sent again within this time by "finish all"
+STEP_SECONDS = 8    # "steps": time between KFX's partial put-away update and its final one
+OUTCOMES = {"order": {"", "cancel", "short"}, "receipt": {"", "short", "cancel", "over", "steps"}}
 
 
 @dataclass
@@ -53,6 +59,8 @@ class Job:
     due: float
     short_percent: int
     cancel: bool = False
+    outcome: str = ""        # see OUTCOMES; "" = normal (short_percent still applies)
+    partial_done: bool = False
     state: str = "pending"   # pending | sending | sent | failed
     sent_at: float | None = None
     error: str = ""
@@ -110,24 +118,38 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def goods_out_message(number: str, tasks: list[Task], short_percent: int, cancel: bool = False) -> dict:
+def goods_out_message(number: str, tasks: list[Task], short_percent: int, cancel: bool = False, outcome: str = "") -> dict:
+    cancel = cancel or outcome == "cancel"
     lines = []
     for t in tasks:
         qty = t.qty - (t.qty_done or 0)
-        actual = 0 if cancel else _short(qty, short_percent)
+        actual = 0 if cancel else _short(qty, 100 if outcome == "short" else short_percent)
         lines.append({"Id": str(t.id), "Sku": t.item.sku if t.item else "", "UnitType": _unit(t.item),
                       "Quantity": qty, "ActualQuantity": actual, "Status": 8 if cancel else 5 if actual >= qty else 9})
     return {"TransactionId": str(uuid.uuid4()), "OrderNumber": number, "Status": 8 if cancel else 5, "Timestamp": _now(),
             "UpdatedBy": "Mock KFX", "TotalLines": len(lines), "Lines": lines}
 
 
-def goods_in_message(ref: str, task: Task, short_percent: int) -> dict:
+def goods_in_message(ref: str, task: Task, short_percent: int, outcome: str = "") -> dict:
     qty = task.qty - (task.qty_done or 0)
-    actual = _short(qty, short_percent)
-    return {"TransactionId": str(uuid.uuid4()), "OrderNumber": ref, "Status": 6, "Timestamp": _now(),
-            "UpdatedBy": "Mock KFX", "ContainerBarcode": f"TOTE-{task.id}",
-            "Lines": [{"Id": str(task.id), "Sku": task.item.sku if task.item else "", "UnitType": _unit(task.item),
-                       "Quantity": qty, "ActualQuantity": actual}]}
+    line = {"Id": str(task.id), "Sku": task.item.sku if task.item else "", "UnitType": _unit(task.item), "Quantity": qty}
+    status = 6
+    if outcome == "cancel":
+        status, line["ActualQuantity"] = 9, 0
+    elif outcome == "over":
+        line.update(ActualQuantity=qty + 2, AllowableOverQuantity=2, TopOff=True)
+    else:
+        line["ActualQuantity"] = _short(qty, 100 if outcome == "short" else 0 if outcome == "steps" else short_percent)
+    return {"TransactionId": str(uuid.uuid4()), "OrderNumber": ref, "Status": status, "Timestamp": _now(),
+            "UpdatedBy": "Mock KFX", "ContainerBarcode": f"TOTE-{task.id}", "Lines": [line]}
+
+
+def goods_in_partial_message(ref: str, task: Task) -> dict:
+    qty = task.qty - (task.qty_done or 0)
+    return {"TransactionId": str(uuid.uuid4()), "OrderNumber": ref, "Id": str(task.id),
+            "Sku": task.item.sku if task.item else "", "UnitType": _unit(task.item), "Quantity": qty,
+            "ActualQuantity": max(1, qty // 2) if qty > 1 else qty, "ContainerBarcode": f"TOTE-{task.id}",
+            "Timestamp": _now(), "UpdatedBy": "Mock KFX"}
 
 
 # --------------------------------------------------------------------------- sending
@@ -168,20 +190,26 @@ def send(job: Job, db: Session, client: httpx.Client) -> None:
         if not tasks:
             raise RuntimeError("nothing open any more for this order")
         _post(client, db, tasks[0].dispatch_endpoint_id, settings.mock_kfx_goods_out_path,
-              goods_out_message(job.ref, tasks, job.short_percent, job.cancel))
+              goods_out_message(job.ref, tasks, job.short_percent, job.cancel, job.outcome))
     else:
         task = _held_putaways(db).get(job.ref)
         if task is None:
             raise RuntimeError("nothing open any more for this receipt task")
+        if job.outcome == "steps" and not job.partial_done:
+            _post(client, db, task.dispatch_endpoint_id, settings.mock_kfx_goods_in_partial_path,
+                  goods_in_partial_message(job.ref, task))
+            return
         _post(client, db, task.dispatch_endpoint_id, settings.mock_kfx_goods_in_path,
-              goods_in_message(job.ref, task, job.short_percent))
+              goods_in_message(job.ref, task, job.short_percent, job.outcome))
 
 
 def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, delay_min: float, delay_max: float,
-           short_percent: int, client: httpx.Client | None = None, cancel: list[str] | None = None) -> dict:
+           short_percent: int, client: httpx.Client | None = None, cancel: list[str] | None = None,
+           outcomes: dict[str, str] | None = None) -> dict:
     """Schedule KFX's updates. Both None = everything KFX holds; name either list = only those. delay 0 = send now.
     Orders named in cancel come back cancelled by KFX instead of picked."""
     cancel_set = set(cancel or [])
+    outcomes = dict(outcomes or {})
     h = held(db)
     if orders is not None or receipts is not None:
         orders, receipts = orders or [], receipts or []
@@ -200,8 +228,11 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
                 if old and (old.state in ("pending", "sending") or (old.state == "sent" and now - (old.sent_at or 0) < RESEND_AFTER)):
                     continue
                 lo, hi = sorted((max(0.0, delay_min), max(0.0, delay_max)))
+                outcome = outcomes.get(ref, "")
+                if outcome not in OUTCOMES[kind]:
+                    outcome = ""
                 job = Job(kind, ref, now + random.uniform(lo, hi), max(0, min(100, short_percent)),
-                          cancel=kind == "order" and ref in cancel_set)
+                          cancel=kind == "order" and ref in cancel_set, outcome=outcome)
                 if delay_max <= 0:
                     job.state = "sending"   # sent below, by this request: the background worker must not take it too
                 STATE.jobs[(kind, ref)] = job
@@ -213,20 +244,26 @@ def finish(db: Session, orders: list[str] | None, receipts: list[str] | None, de
         try:
             for job in jobs:
                 _run(job, db, client)
-                sent += job.state == "sent"
+                sent += job.state == "sent" or job.partial_done
                 failed += job.state == "failed"
         finally:
             if own:
                 client.close()
     return {"scheduled": len(jobs), "sent": sent, "failed": failed,
             "orders": [j.ref for j in jobs if j.kind == "order"], "receipts": [j.ref for j in jobs if j.kind == "receipt"],
-            "cancelled": [j.ref for j in jobs if j.cancel],
+            "cancelled": [j.ref for j in jobs if j.cancel or j.outcome == "cancel"],
+            "outcomes": {j.ref: j.outcome for j in jobs if j.outcome},
             "errors": [f"{j.ref}: {j.error}" for j in jobs if j.state == "failed"]}
 
 
 def _run(job: Job, db: Session, client: httpx.Client) -> None:
     try:
+        first_step = job.outcome == "steps" and not job.partial_done
         send(job, db, client)
+        if first_step:   # partial update sent: the final one follows later (background worker)
+            with STATE.lock:
+                job.partial_done, job.state, job.due, job.error = True, "pending", time.time() + STEP_SECONDS, ""
+            return
         job.state, job.sent_at, job.error = "sent", time.time(), ""
     except Exception as e:  # noqa: BLE001 - reported in the status, never raised to the caller
         job.state, job.error = "failed", str(e)[:300]
