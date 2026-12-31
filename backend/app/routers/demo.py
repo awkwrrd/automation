@@ -21,6 +21,10 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                "include_not_taken": true also finishes the named orders / receipts that are marked
                                "did not take it" (re-sent from the SBP after an outage; KFX has them now).
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
+  POST /api/demo/bad-message   {"order": "ORD000041"} before the order is released: its hand-over message goes out
+                               with the first line's SKU missing, so the SOFTBOT refuses it (services/demo_faults.py)
+  GET  /api/demo/bad-message/{order}       the problem, the message as sent (bad) and the corrected one
+  POST /api/demo/bad-message/{order}/fix   sends the corrected message (same message, same delivery id)
 """
 from typing import Literal
 
@@ -34,7 +38,7 @@ from ..config import settings
 from ..db import get_db
 from ..deps import require_role
 from ..models import ApiKey, Role, User
-from ..services import kfx_sim
+from ..services import demo_faults, kfx_sim
 from ..security import hash_api_key
 
 router = APIRouter(prefix="/demo", tags=["demo tools"])
@@ -60,6 +64,11 @@ class Finish(BaseModel):
     cancel: list[str] | None = Field(default=None, max_length=500)
     outcomes: dict[str, Literal["", "cancel", "short", "over", "steps"]] | None = None
     include_not_taken: bool = False
+
+
+class BadMessage(BaseModel):
+    order: str = Field(min_length=1, max_length=32)
+    fault: Literal["missing_sku"] = "missing_sku"
 
 
 class KeyPause(BaseModel):
@@ -128,3 +137,25 @@ def pause_keys(body: KeyPause, db: Session = Depends(get_db), _: User = Depends(
         k.paused = body.paused
     db.commit()
     return {"name": body.name, "paused": body.paused, "keys": len(keys), "paused_keys": _paused(db)}
+
+
+@router.post("/bad-message", dependencies=[Depends(enabled)])
+def arm_bad_message(body: BadMessage, _: User = Depends(supervisor)):
+    demo_faults.arm(body.order, body.fault)
+    return {"armed": body.order, "fault": body.fault}
+
+
+@router.get("/bad-message/{order}", dependencies=[Depends(enabled)])
+def bad_message(order: str, db: Session = Depends(get_db), _: User = Depends(supervisor)):
+    out = demo_faults.info(db, order)
+    if out is None:
+        raise HTTPException(404, f"No bad message was sent for {order}")
+    return out
+
+
+@router.post("/bad-message/{order}/fix", dependencies=[Depends(enabled)])
+def fix_bad_message(order: str, db: Session = Depends(get_db), _: User = Depends(supervisor)):
+    out = demo_faults.fix(db, order)
+    if out is None:
+        raise HTTPException(404, f"No bad message was sent for {order}")
+    return out

@@ -131,3 +131,12 @@ GET  /api/demo/status       "kfx_finish": {pending, sent, failed, last_error, he
 ```
 
 The schedule lives in memory: restarting Dockyard drops notifications not sent yet.
+
+## A bad order from the WMS (demo)
+
+For the order tracker's "Bad order from the WMS" demo: `POST /api/demo/bad-message {"order": "ORD000041"}` before the
+order is released makes its hand-over message go out with the first line's SKU missing. The SOFTBOT's schema check
+refuses it: the SBP answers 400, its run faults (correlation id = the order number) and the Message Log shows the
+message FAILED with the SBP's answer. `GET /api/demo/bad-message/ORD000041` returns the problem, the message as sent
+and the corrected one; `POST /api/demo/bad-message/ORD000041/fix` sends the corrected message (same message, same
+delivery id). Kept in memory only (`backend/app/services/demo_faults.py`).
