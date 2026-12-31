@@ -160,6 +160,35 @@ def test_finish_now_is_not_sent_twice_by_the_worker(client, admin, sbp, monkeypa
     assert r["sent"] == 1 and len(got) == 1
 
 
+def test_receipt_outcomes(client, admin, sbp, monkeypatch):
+    got, ep_id = sbp
+    items = client.get("/api/items", headers=admin).json()["items"][:4]
+    rcv = client.post("/api/inbound", headers=admin, json={"order_type": "PO", "warehouse_id": 1, "lines": [
+        {"item_id": it["id"], "qty_expected": 6} for it in items]}).json()
+    tasks = [client.post(f"/api/inbound/{rcv['id']}/receive", headers=admin,
+                         json={"line_id": ln["id"], "qty": 6}).json()["id"] for ln in rcv["lines"]]
+    _hand_over(tasks, ep_id)
+    refs = [f"{rcv['number']}-{t}" for t in tasks]
+    outcomes = dict(zip(refs, ["short", "cancel", "over", "steps"]))
+    monkeypatch.setattr(kfx_sim, "STEP_SECONDS", 0.05)
+    r = client.post("/api/demo/kfx-finish", headers=admin, json={"receipts": [rcv["number"]], "outcomes": outcomes}).json()
+    assert r["scheduled"] == 4 and r["sent"] == 4 and r["outcomes"] == outcomes and r["cancelled"] == [refs[1]], r
+    final = {g["body"]["OrderNumber"]: g["body"] for g in got if g["path"] == "/kfx/goods-in-order"}
+    short, cancel, over = final[refs[0]]["Lines"][0], final[refs[1]], final[refs[2]]["Lines"][0]
+    assert short["ActualQuantity"] == 4 and final[refs[0]]["Status"] == 6
+    assert cancel["Status"] == 9 and cancel["Lines"][0]["ActualQuantity"] == 0
+    assert over["ActualQuantity"] == 8 and over["AllowableOverQuantity"] == 2 and over["TopOff"] is True
+    # steps: the partial update now, the final one later from the worker
+    partial = [g["body"] for g in got if g["path"] == "/kfx/goods-in-line/partial"]
+    assert len(partial) == 1 and partial[0]["OrderNumber"] == refs[3] and partial[0]["Id"] == str(tasks[3]) and partial[0]["ActualQuantity"] == 3
+    assert refs[3] not in final
+    time.sleep(0.1)
+    with httpx.Client(timeout=5) as c:
+        assert kfx_sim.run_due(c) == 1
+    last = [g["body"] for g in got if g["path"] == "/kfx/goods-in-order" and g["body"]["OrderNumber"] == refs[3]]
+    assert len(last) == 1 and last[0]["Lines"][0]["ActualQuantity"] == 6 and last[0]["Status"] == 6
+
+
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/kfx-finish", headers=admin, json={}).status_code == 404

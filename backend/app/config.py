@@ -50,6 +50,7 @@ class Settings:
         self.mock_kfx_sbp_url: str = os.getenv("MOCK_KFX_SBP_URL", "").rstrip("/")
         self.mock_kfx_goods_out_path: str = os.getenv("MOCK_KFX_GOODS_OUT_PATH", "/kfx/goods-out-order")
         self.mock_kfx_goods_in_path: str = os.getenv("MOCK_KFX_GOODS_IN_PATH", "/kfx/goods-in-order")
+        self.mock_kfx_goods_in_partial_path: str = os.getenv("MOCK_KFX_GOODS_IN_PARTIAL_PATH", "/kfx/goods-in-line/partial")
 
 
 settings = Settings()

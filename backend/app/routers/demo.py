@@ -16,6 +16,8 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                "order updated" notifications to the SOFTBOT Platform, now or after a random delay
                                (services/kfx_sim.py). A receipt number stands for all of its put-away tasks.
                                Orders in "cancel" come back cancelled by KFX (status 8, nothing picked).
+                               "outcomes": {"<order>": "cancel" | "short", "<receipt>-<task>": "short" | "cancel" |
+                               "over" | "steps"} sets what KFX does with each one (see services/kfx_sim.py).
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
 """
 from typing import Literal
@@ -54,6 +56,7 @@ class Finish(BaseModel):
     delay_max: float = Field(default=0, ge=0, le=3600)
     short_percent: int = Field(default=0, ge=0, le=100)
     cancel: list[str] | None = Field(default=None, max_length=500)
+    outcomes: dict[str, Literal["", "cancel", "short", "over", "steps"]] | None = None
 
 
 class KeyPause(BaseModel):
@@ -95,7 +98,7 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
 @router.post("/kfx-finish", dependencies=[Depends(enabled)])
 def kfx_finish(body: Finish, db: Session = Depends(get_db), _: User = Depends(supervisor)):
     return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent,
-                          cancel=body.cancel)
+                          cancel=body.cancel, outcomes=body.outcomes)
 
 
 @router.post("/kfx-finish/cancel", dependencies=[Depends(enabled)])
