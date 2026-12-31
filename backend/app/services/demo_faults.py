@@ -19,7 +19,16 @@ from ..models import MessageStatus, OutboundMessage, utcnow
 _lock = threading.Lock()
 _armed: dict[str, str] = {}          # order number -> fault ("missing_sku")
 _kept: dict[str, dict] = {}          # order number -> {message_id, good, bad, problem}
+_wms_down = {"on": False}            # "WMS can't take updates": the confirmations API answers 503
 HAND_OVER = ("order.released", "wave.released")
+
+
+def set_wms_down(on: bool) -> None:
+    _wms_down["on"] = bool(on)
+
+
+def wms_down() -> bool:
+    return settings.demo_tools and _wms_down["on"]
 
 
 def arm(order_number: str, fault: str = "missing_sku") -> None:

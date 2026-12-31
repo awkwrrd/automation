@@ -21,6 +21,8 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                "include_not_taken": true also finishes the named orders / receipts that are marked
                                "did not take it" (re-sent from the SBP after an outage; KFX has them now).
   POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
+  POST /api/demo/wms-down      {"on": true | false}: while on, POST /api/automation/confirmations answers 503
+                               ("WMS can't take updates" demo; no API key involved)
   POST /api/demo/bad-message   {"order": "ORD000041"} before the order is released: its hand-over message goes out
                                with the first line's SKU missing, so the SOFTBOT refuses it (services/demo_faults.py)
   GET  /api/demo/bad-message/{order}       the problem, the message as sent (bad) and the corrected one
@@ -66,6 +68,10 @@ class Finish(BaseModel):
     include_not_taken: bool = False
 
 
+class WmsDown(BaseModel):
+    on: bool
+
+
 class BadMessage(BaseModel):
     order: str = Field(min_length=1, max_length=32)
     fault: Literal["missing_sku"] = "missing_sku"
@@ -103,7 +109,7 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
     except HTTPException as e:
         mock = {"error": e.detail}
     held = kfx_sim.held(db)
-    return {"kfx_mock": mock, "paused_keys": _paused(db),
+    return {"kfx_mock": mock, "paused_keys": _paused(db), "wms_down": demo_faults.wms_down(),
             "kfx_finish": {**kfx_sim.status(), "held_orders": len(held["orders"]), "held_receipts": len(held["receipts"])}}
 
 
@@ -159,3 +165,9 @@ def fix_bad_message(order: str, db: Session = Depends(get_db), _: User = Depends
     if out is None:
         raise HTTPException(404, f"No bad message was sent for {order}")
     return out
+
+
+@router.post("/wms-down", dependencies=[Depends(enabled)])
+def set_wms_down(body: WmsDown, _: User = Depends(supervisor)):
+    demo_faults.set_wms_down(body.on)
+    return {"wms_down": demo_faults.wms_down()}
