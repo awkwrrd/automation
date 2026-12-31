@@ -39,7 +39,15 @@ def _ungrouped_column(stmt) -> str | None:
     """SQL Server (unlike PostgreSQL) needs every plain selected column in the GROUP BY, even when the table's id is."""
     from sqlalchemy.sql import Select
     from sqlalchemy.sql.elements import ColumnClause, Label
-    if not isinstance(stmt, Select) or not stmt._group_by_clauses:
+    if not isinstance(stmt, Select):
+        return None
+    from sqlalchemy.sql import operators
+    from sqlalchemy.sql.elements import BinaryExpression, UnaryExpression
+    for o in stmt._order_by_clauses:  # SQL Server cannot sort on (or select) a true/false expression
+        e = o.element if isinstance(o, UnaryExpression) else o
+        if isinstance(e, BinaryExpression) and operators.is_comparison(e.operator):
+            return f"ORDER BY on a comparison ({e.compile(dialect=_MSSQL)})"
+    if not stmt._group_by_clauses:
         return None
     grouped = {str(c.compile(dialect=_MSSQL)) for c in stmt._group_by_clauses}
     for col in stmt.selected_columns:

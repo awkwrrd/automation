@@ -225,8 +225,8 @@ def statements(dialect) -> list[str]:
     return out
 
 
-def install(engine: Engine) -> None:
-    """Create / refresh the support views. A failure is logged, never stops the WMS."""
+def install(engine: Engine, raise_errors: bool = False) -> None:
+    """Create / refresh the support views. A failure is logged and does not stop the WMS (unless raise_errors)."""
     stmts = statements(engine.dialect)
     if not stmts:
         return
@@ -237,6 +237,8 @@ def install(engine: Engine) -> None:
         log.info("support views ready: %s.%s", SCHEMA, f", {SCHEMA}.".join(VIEWS))
     except Exception:  # noqa: BLE001
         log.exception("could not create the support views")
+        if raise_errors:
+            raise
 
 
 

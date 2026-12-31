@@ -1,7 +1,7 @@
 """Outbound flow: allocate -> release (pick tasks) -> pick -> pack -> ship."""
 from decimal import Decimal
 
-from sqlalchemy import select, true
+from sqlalchemy import case, select, true
 from sqlalchemy.orm import Session
 
 from ..errors import WMSError
@@ -87,7 +87,8 @@ def allocate(db: Session, order: OutboundOrder, username: str) -> int:
                 Location.active == true(),
             )
             .order_by(
-                InventoryBalance.expiration_date.is_(None),
+                # dated stock first (FEFO); SQL Server cannot sort on a true/false expression, so 0 / 1
+                case((InventoryBalance.expiration_date.is_(None), 1), else_=0),
                 InventoryBalance.expiration_date,
                 InventoryBalance.received_at,
                 Location.pick_sequence,

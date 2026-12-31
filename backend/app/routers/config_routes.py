@@ -93,7 +93,7 @@ def list_locations(warehouse_id: int | None = None, zone_id: int | None = None, 
     if location_type:
         stmt = stmt.where(Location.location_type == location_type)
     if active is not None:
-        stmt = stmt.where(Location.active.is_(active))
+        stmt = stmt.where(Location.active == active)
     if empty is True:
         stmt = stmt.where(or_(units.c.units.is_(None), units.c.units == 0))
     elif empty is False:

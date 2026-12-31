@@ -27,6 +27,7 @@ def test_views_compile_for_postgres():
 def test_views_return_rows_on_postgres(client, admin):
     if engine.dialect.name not in ("postgresql", "mssql"):
         return  # SQLite has no schemas; the views are only created on server databases
+    support_views.install(engine, raise_errors=True)  # shows the database's own error if a view cannot be created
     with engine.connect() as c:
         for v in support_views.VIEWS:
             c.execute(text(f"SELECT * FROM support.{v}")).fetchmany(5)
