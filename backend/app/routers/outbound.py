@@ -7,7 +7,7 @@ from ..deps import current_user, require_role
 from ..errors import WMSError
 from ..models import (Item, OrderStatus, OutboundLine, OutboundOrder, Role, Task, TaskStatus, User, Wave)
 from ..schemas import (OrderIn, OrderOut, OrderSummary, PackIn, Page, ShipIn, ShipmentOut, WaveIn, WaveOut)
-from ..services import integrations
+from ..services import exceptions, integrations
 from ..services import outbound as svc
 from ..services.common import get_or_404, next_number
 from ._util import like, paginate
@@ -152,3 +152,12 @@ def get_wave(wave_id: int, db: Session = Depends(get_db)):
 @router.post("/waves/{wave_id}/release", dependencies=[supervisor])
 def release_wave(wave_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     return svc.release_wave(db, get_or_404(db, Wave, wave_id, "Wave"), user.username)
+
+
+@router.post("/orders/{order_id}/clear-exception", response_model=OrderOut, dependencies=[supervisor])
+def clear_order_exception(order_id: int, db: Session = Depends(get_db)):
+    """Dismiss the picking system's 'did not take it' note on an order."""
+    o = get_or_404(db, OutboundOrder, order_id, "Order")
+    exceptions.clear(o)
+    db.flush()
+    return get_order(order_id, db)

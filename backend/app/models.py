@@ -363,6 +363,9 @@ class InboundOrder(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # set when the picking system (e.g. KFX) did not take the receipt; cleared on re-send or confirmation
+    exception: Mapped[str | None] = mapped_column(Text)
+    exception_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     warehouse: Mapped[Warehouse] = relationship()
     supplier: Mapped[Supplier | None] = relationship()
@@ -425,6 +428,9 @@ class OutboundOrder(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     shipped_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # set when the picking system (e.g. KFX) did not take the order; cleared on re-send or confirmation
+    exception: Mapped[str | None] = mapped_column(Text)
+    exception_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Shopify link (orders imported by the connector)
     shopify_order_id: Mapped[str | None] = mapped_column(String(64), index=True)  # gid://shopify/Order/...
     shopify_updated_at: Mapped[str | None] = mapped_column(String(40))

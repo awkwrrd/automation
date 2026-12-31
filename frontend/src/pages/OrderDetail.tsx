@@ -45,6 +45,16 @@ export default function OrderDetail() {
           {s === "PACKED" && <Link className="btn btn-primary" to={`/pack?order=${o.number}`}>Ship</Link>}
         </>} />
       <ErrorBox error={error} />
+      {o?.exception && (
+        <div className="error-box" style={{ marginBottom: 14, display: "flex", gap: 12, alignItems: "center" }}>
+          <div style={{ flex: 1 }}>
+            <b>{o.exception}</b> <span className="muted">({fmtDateTime(o.exception_at)})</span><br />
+            The order and its tasks are unchanged. Fix the cause, then re-send it from{" "}
+            <Link to="/config/messages">Message Log</Link> (the order.released message for {o.number}).
+          </div>
+          {sup && <button className="btn" disabled={busy} onClick={() => act("clear-exception", "Exception cleared")}>Clear</button>}
+        </div>
+      )}
       {o && (
         <>
           <StatusFlow status={s} />

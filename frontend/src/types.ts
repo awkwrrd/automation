@@ -50,6 +50,7 @@ export interface Inbound {
   id: number; number: string; order_type: string; status: string; warehouse_id: number;
   supplier: { id: number; code: string; name: string } | null; reference: string | null; expected_date: string | null;
   created_at: string; qty_expected: number; qty_received: number; notes?: string | null; closed_at?: string | null;
+  exception?: string | null; exception_at?: string | null;
   lines?: InboundLine[];
 }
 
@@ -67,6 +68,7 @@ export interface Order {
   id: number; number: string; external_id: string | null; channel: string; category: string | null; status: string; priority: number;
   warehouse_id: number; wave: { id: number; number: string } | null; customer_name: string | null;
   ship_city: string | null; ship_state: string | null; ship_method: string | null; requested_ship_date: string | null;
+  exception?: string | null; exception_at?: string | null;
   created_at: string; shipped_at: string | null; units: number; line_count: number; shopify_fulfillment_status?: string | null;
   shopify_order_id?: string | null; shopify_fulfillment_error?: string | null;
   customer_email?: string | null; customer_phone?: string | null; ship_name?: string | null;

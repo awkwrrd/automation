@@ -292,6 +292,8 @@ class InboundSummary(ORM):
     created_at: datetime
     qty_expected: int = 0
     qty_received: int = 0
+    exception: str | None = None
+    exception_at: datetime | None = None
 
 
 class InboundOut(InboundSummary):
@@ -398,6 +400,8 @@ class OrderSummary(ORM):
     shopify_fulfillment_status: str | None = None
     units: int = 0
     line_count: int = 0
+    exception: str | None = None
+    exception_at: datetime | None = None
 
 
 class OrderOut(OrderSummary):
@@ -644,4 +648,24 @@ class ConfirmationResult(BaseModel):
     ok: bool
     status: str | None = None
     qty_done: int | None = None
+    error: str | None = None
+
+
+class RejectionIn(BaseModel):
+    """The picking system did not take an order or receipt (rejected it, or could not be reached)."""
+    reference: str = Field(min_length=1, max_length=64)   # order number, or receipt number (optionally "-<task id>")
+    task_type: str | None = Field(default=None, max_length=24)   # PICK -> order, PUTAWAY -> receipt; empty = either
+    reason: str = Field(default="", max_length=1000)
+    system: str = Field(default="KFX", max_length=32)
+
+
+class RejectionsIn(BaseModel):
+    rejections: list[RejectionIn] = Field(default_factory=list, max_length=100)
+
+
+class RejectionResult(BaseModel):
+    reference: str
+    ok: bool
+    kind: str | None = None     # order | receipt
+    number: str | None = None
     error: str | None = None

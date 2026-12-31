@@ -295,6 +295,25 @@ Response (one result per confirmation, applied independently):
 - All other APIs (inventory lookups, `GET /api/tasks?assigned_to=SOFTBOT&open_only=true` to reconcile, etc.)
   also accept the API key. Full interactive reference: `http://<wms>/docs`.
 
+## 5a. Reporting that the picking system did not take it: `POST /api/automation/rejections`
+
+When the picking system rejects an order or receipt, or cannot be reached after all retries, the SOFTBOT reports
+it, so the WMS user sees it instead of an order that silently waits:
+
+```json
+{ "rejections": [ { "reference": "ORD000036", "task_type": "PICK", "system": "KFX",
+                    "reason": "error 3012 - Order Number already exists" } ] }
+```
+
+- `reference`: the order number, or the receipt number (a `-<task id>` suffix, as the goods-in messages use, is
+  accepted). `task_type` PICK looks for an order, PUTAWAY for a receipt; empty tries both.
+- Answer: one result per entry, `{"reference", "ok", "kind": "order" | "receipt", "number", "error"}`;
+  `ok: false` with "Order or receipt not found" for an unknown reference. Any API key may call it.
+- The order or receipt shows **"KFX did not take it: <reason>"** (a red **NOT TAKEN** tag in the lists, a banner on
+  the order / receipt). Nothing else changes: status, allocations and tasks stay, so the order can be re-sent.
+- The note clears when the message is re-sent from the **Message Log**, when the picking system confirms a task of
+  that order / receipt, or with **Clear** on the order / receipt (supervisor).
+
 ## 6. Operating it
 
 - **Message Log** (*Configuration → Message Log*): every delivery with status, attempts, HTTP code, error,
