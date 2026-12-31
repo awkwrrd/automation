@@ -10,6 +10,12 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
   POST /api/demo/api-keys      {"name": "SOFTBOT", "paused": true | false}
                                pauses / resumes the API keys with that name: Dockyard answers 401 to them,
                                as if the SOFTBOT had the wrong key. The key making the call cannot be paused.
+  POST /api/demo/kfx-finish    {"orders": [...] | null, "receipts": [...] | null, "delay_min": 0, "delay_max": 0,
+                                "short_percent": 0}
+                               KFX finishes the orders / receipts it holds (both null = all; name one list = only those): Dockyard sends KFX's
+                               "order updated" notifications to the SOFTBOT Platform, now or after a random delay
+                               (services/kfx_sim.py). A receipt number stands for all of its put-away tasks.
+  POST /api/demo/kfx-finish/cancel   drops the notifications not sent yet
 """
 from typing import Literal
 
@@ -23,6 +29,7 @@ from ..config import settings
 from ..db import get_db
 from ..deps import require_role
 from ..models import ApiKey, Role, User
+from ..services import kfx_sim
 from ..security import hash_api_key
 
 router = APIRouter(prefix="/demo", tags=["demo tools"])
@@ -37,6 +44,14 @@ def enabled() -> None:
 class MockMode(BaseModel):
     mode: Literal["normal", "reject", "down", "not_found"]
     path: str | None = Field(default=None, max_length=200)
+
+
+class Finish(BaseModel):
+    orders: list[str] | None = Field(default=None, max_length=500)
+    receipts: list[str] | None = Field(default=None, max_length=500)
+    delay_min: float = Field(default=0, ge=0, le=3600)
+    delay_max: float = Field(default=0, ge=0, le=3600)
+    short_percent: int = Field(default=0, ge=0, le=100)
 
 
 class KeyPause(BaseModel):
@@ -70,7 +85,19 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
         mock = _mock("GET")
     except HTTPException as e:
         mock = {"error": e.detail}
-    return {"kfx_mock": mock, "paused_keys": _paused(db)}
+    held = kfx_sim.held(db)
+    return {"kfx_mock": mock, "paused_keys": _paused(db),
+            "kfx_finish": {**kfx_sim.status(), "held_orders": len(held["orders"]), "held_receipts": len(held["receipts"])}}
+
+
+@router.post("/kfx-finish", dependencies=[Depends(enabled)])
+def kfx_finish(body: Finish, db: Session = Depends(get_db), _: User = Depends(supervisor)):
+    return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent)
+
+
+@router.post("/kfx-finish/cancel", dependencies=[Depends(enabled)])
+def kfx_finish_cancel(_: User = Depends(supervisor)):
+    return {"cancelled": kfx_sim.cancel_pending()}
 
 
 @router.post("/kfx-mock", dependencies=[Depends(enabled)])

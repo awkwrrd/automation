@@ -99,3 +99,28 @@ It is then at `https://<machine>.<tailnet>.ts.net:8443`. Set `MOCK_PICKING_API_K
 public. Point the KFX SOFTBOTs' `KFXHttpConfig` at it:
 `"BaseUrl": "https://<machine>.<tailnet>.ts.net:8443", "AuthType": "ApiKey", "PasswordHeaderName": "x-api-key", "PasswordHeaderFormatString": "${password}"`, with
 the key in the `KFXPassword` secret. Messages page: `https://<machine>.<tailnet>.ts.net:8443/?key=<key>`.
+
+## Finishing orders like KFX (demo runs)
+
+The mock answers the SOFTBOTs but never finishes anything. With `WMS_DEMO_TOOLS=true`, Dockyard can do that part:
+it sends KFX's "order updated" notifications to the SOFTBOT Platform, the same calls Postman made by hand
+(`backend/app/services/kfx_sim.py`). The SOFTBOT order tracker's **Demo** panel uses it.
+
+- **What KFX holds:** every pick and put-away task Dockyard handed over that is still open, unless its order or
+  receipt is marked "did not take it".
+- **Goods-out:** one "Goods-Out Order Updated" per order on `POST <SBP>/kfx/goods-out-order`, a line per open pick
+  task (`Id` = task id), status COMPLETED, or SHORTED for a line picked short.
+- **Goods-in:** one "Goods-In Order Updated" per put-away task on `POST <SBP>/kfx/goods-in-order`, order number
+  `<receipt>-<task id>` as the SOFTBOTs number it, status Closed.
+- **Where to:** the address (scheme and host) of the integration endpoint the task went to, with that endpoint's
+  sign-in, because the SOFTBOT Platform takes the same sign-in on all its HTTP endpoints. Override with
+  `MOCK_KFX_SBP_URL` (and `MOCK_KFX_GOODS_OUT_PATH`, `MOCK_KFX_GOODS_IN_PATH`) if KFX's endpoints are elsewhere.
+
+```
+POST /api/demo/kfx-finish   {"orders": ["ORD000041"], "receipts": ["RCV000012"],     (both left out = everything held)
+                             "delay_min": 20, "delay_max": 90, "short_percent": 10}  (delay 0 = send now)
+POST /api/demo/kfx-finish/cancel                                                     (drop what is not sent yet)
+GET  /api/demo/status       "kfx_finish": {pending, sent, failed, last_error, held_orders, held_receipts}
+```
+
+The schedule lives in memory: restarting Dockyard drops notifications not sent yet.
