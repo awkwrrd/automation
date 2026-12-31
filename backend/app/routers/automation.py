@@ -12,7 +12,7 @@ from ..db import get_db
 from ..deps import current_user, require_role
 from ..errors import WMSError
 from ..models import (ApiKey, AuthType, InboundOrder, IntegrationEndpoint, IntegrationEvent, Location, MessageStatus,
-                      OutboundMessage, OutboundOrder, Role, Task, User, utcnow)
+                      OutboundMessage, OutboundOrder, Role, Task, User, utcnow, TaskStatus)
 from ..schemas import (ApiKeyCreated, ApiKeyIn, ApiKeyOut, ConfirmationResult, ConfirmationsIn, EndpointIn,
                        EndpointOut, MessageDetail, MessageOut, Page, RejectionResult, RejectionsIn)
 from ..security import new_api_key
@@ -288,7 +288,9 @@ def revoke_key(key_id: int, db: Session = Depends(get_db)):
 def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
     """Bulk-confirm tasks done by automation (picks, putaways, moves).
     Each confirmation is applied independently; one failure does not undo the others.
-    Re-sending an already-completed task returns ok=false with its status (safe to retry)."""
+    Re-sending an already-completed task returns ok=false with its status and duplicate=true (safe to retry); so does
+    a qty 0 confirmation for a task that is already CANCELLED (a repeated cancel). A real quantity for a cancelled
+    task is not a duplicate: someone has to look at it."""
     from ..services import demo_faults
     if demo_faults.wms_down():   # demo tools only: "WMS can't take updates"
         raise HTTPException(503, "The WMS is not taking updates right now (demo: WMS down)")
@@ -314,7 +316,8 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
         except WMSError as e:
             sp.rollback()
             t = db.get(Task, c.task_id)
-            results.append(ConfirmationResult(task_id=c.task_id, ok=False, error=e.message,
+            dup = bool(t) and (t.status == TaskStatus.COMPLETE or (t.status == TaskStatus.CANCELLED and c.qty == 0))
+            results.append(ConfirmationResult(task_id=c.task_id, ok=False, error=e.message, duplicate=dup or None,
                                               status=t.status if t else None, qty_done=t.qty_done if t else None))
     return results
 

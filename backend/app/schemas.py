@@ -656,6 +656,9 @@ class ConfirmationResult(BaseModel):
     status: str | None = None
     qty_done: int | None = None
     error: str | None = None
+    # ok=false only because this confirmation was already applied (a re-send): the task is COMPLETE, or CANCELLED and
+    # this confirmation is qty 0 (KFX cancelled it again). Safe to treat as done; the SOFTBOTs do not fault on it.
+    duplicate: bool | None = None
 
 
 class RejectionIn(BaseModel):
