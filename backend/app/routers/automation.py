@@ -217,7 +217,7 @@ def cancel_message(msg_id: int, db: Session = Depends(get_db)):
 def _key_out(k: ApiKey, model=ApiKeyOut, **extra):
     return model.model_validate({**{c: getattr(k, c) for c in ("id", "name", "user_id", "prefix", "active",
                                                                  "created_at", "last_used_at")},
-                                 "username": k.user.username, **extra})
+                                 "paused": bool(k.paused), "username": k.user.username, **extra})
 
 
 @router.get("/api-keys", response_model=list[ApiKeyOut], dependencies=[admin])

@@ -616,6 +616,7 @@ class ApiKeyOut(ORM):
     username: str = ""
     prefix: str
     active: bool
+    paused: bool = False
     created_at: datetime
     last_used_at: datetime | None
 

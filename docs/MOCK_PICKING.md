@@ -63,3 +63,39 @@ errors, try another network or ask IT.
   which exercises the SOFTBOT's retry (401, 429, 5xx) and fault (other 4xx/5xx) paths.
 - `--status 500` makes every message fail; `--delay 30` makes every reply slow (timeout testing).
 - `GET /_messages` returns the messages as JSON; `DELETE /_messages` clears them.
+
+## Failure switch (for recording failure tests)
+
+The mock can be told to fail while it runs, so a failure test needs no change to a Postman example or a secret:
+
+| Mode | What the mock answers to a POST |
+|---|---|
+| `normal` | 200 with `Success: true` and KFX's text for the operation ("Goods-out order added", ...) |
+| `reject` | 200 with `Success: false` and a KFX error, e.g. `3012 Order Number already exists` |
+| `down` | 503, so the SOFTBOT retries and then faults |
+| `not_found` | 404, so the SOFTBOT faults without retrying |
+
+A `path` limits the mode to one operation (e.g. `/api/goods-out-order/expedite`); without one it applies to every
+POST. The messages page shows a red banner while the switch is on.
+
+- Directly: `POST /_control` with `{"mode": "reject", "path": null}` and the `x-api-key` header (`GET /_control`
+  shows the current mode).
+- Through Dockyard (what the SOFTBOT order tracker's **Test setup** panel uses): set `WMS_DEMO_TOOLS=true` in
+  `.env`, then a supervisor or its API key calls `POST /api/demo/kfx-mock` with the same body. Dockyard passes it on
+  to the mock inside Docker with `MOCK_PICKING_API_KEY`, so the tracker needs no extra key.
+- `POST /api/demo/api-keys` with `{"name": "<key name>", "paused": true}` pauses Dockyard API keys with that name:
+  Dockyard answers 401 to them, as if the SOFTBOT had the wrong key; `"paused": false` resumes them. The key making
+  the call cannot be paused, so give the tracker its own key. `GET /api/demo/status` shows both switches.
+
+### Public address with Tailscale Funnel
+
+On a server already published with Tailscale Funnel (Dockyard on port 443), publish the mock on Funnel port 8443:
+
+```bash
+tailscale funnel --bg --https=8443 http://127.0.0.1:9100
+```
+
+It is then at `https://<machine>.<tailnet>.ts.net:8443`. Set `MOCK_PICKING_API_KEY` in `.env` first: the address is
+public. Point the KFX SOFTBOTs' `KFXHttpConfig` at it:
+`"BaseUrl": "https://<machine>.<tailnet>.ts.net:8443", "AuthType": "ApiKey", "PasswordHeaderName": "x-api-key", "PasswordHeaderFormatString": "${password}"`, with
+the key in the `KFXPassword` secret. Messages page: `https://<machine>.<tailnet>.ts.net:8443/?key=<key>`.
