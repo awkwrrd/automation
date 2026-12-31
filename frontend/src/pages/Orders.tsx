@@ -50,7 +50,7 @@ export default function Orders() {
           { key: "lines", header: "Lines", align: "right", render: (o) => o.line_count },
           { key: "units", header: "Units", align: "right", render: (o) => fmtNum(o.units) },
           { key: "wave", header: "Wave", render: (o) => o.wave?.number ?? "" },
-          { key: "status", header: "Status", render: (o) => <Pill value={o.status} /> },
+          { key: "status", header: "Status", render: (o) => <><Pill value={o.status} />{o.exception && <> <span title={o.exception}><Pill value="NOT TAKEN" tone="bad" raw /></span></>}</> },
           { key: "created", header: "Created", render: (o) => fmtDate(o.created_at) },
         ]} />
         <Pager total={data?.total ?? 0} limit={limit} offset={offset} onChange={setOffset} />

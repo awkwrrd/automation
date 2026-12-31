@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useApp } from "../context";
-import { Card, Confirm, DataTable, ErrorBox, Field, Input, LocationPicker, Modal, PageHeader, Pill, fmtDate, fmtNum, useAction, useLoad } from "../components/ui";
+import { Card, Confirm, DataTable, ErrorBox, Field, Input, LocationPicker, Modal, PageHeader, Pill, fmtDate, fmtDateTime, fmtNum, useAction, useLoad } from "../components/ui";
 import { Progress } from "./InboundList";
 import type { Inbound, InboundLine, Task } from "../types";
 
@@ -24,6 +24,18 @@ export default function InboundDetail() {
           <button className="btn" onClick={() => setConfirm("close")}>Close receipt</button>
         </>} />
       <ErrorBox error={error} />
+      {r?.exception && (
+        <div className="error-box" style={{ display: "flex", gap: 12, alignItems: "center" }}>
+          <div style={{ flex: 1 }}>
+            <b>{r.exception}</b> <span className="muted">({fmtDateTime(r.exception_at)})</span><br />
+            The receipt and its put-away tasks are unchanged. Fix the cause, then re-send it from{" "}
+            <Link to="/config/messages">Message Log</Link> (the putaway.created message for {r.number}).
+          </div>
+          {can("SUPERVISOR") && <button className="btn" disabled={busy} onClick={async () => {
+            await run(() => api.post(`/inbound/${id}/clear-exception`), "Exception cleared"); reload();
+          }}>Clear</button>}
+        </div>
+      )}
       {lastTask && (
         <div className="notice">
           Received {lastTask.qty} × {lastTask.item.sku} to <b>{lastTask.from_location?.code}</b>. Putaway task #{lastTask.id} created

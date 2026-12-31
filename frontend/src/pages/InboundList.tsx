@@ -42,7 +42,7 @@ export default function InboundList() {
           { key: "ref", header: "Reference", render: (r) => r.reference ?? "—" },
           { key: "sup", header: "Supplier", render: (r) => r.supplier?.name ?? "—" },
           { key: "exp", header: "Expected", render: (r) => fmtDate(r.expected_date) },
-          { key: "status", header: "Status", render: (r) => <Pill value={r.status} /> },
+          { key: "status", header: "Status", render: (r) => <><Pill value={r.status} />{r.exception && <> <span title={r.exception}><Pill value="NOT TAKEN" tone="bad" raw /></span></>}</> },
           { key: "prog", header: "Received", width: 180, render: (r) => <Progress done={r.qty_received} total={r.qty_expected} /> },
         ]} />
         <Pager total={data?.total ?? 0} limit={limit} offset={offset} onChange={setOffset} />

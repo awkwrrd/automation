@@ -14,9 +14,9 @@ from ..errors import WMSError
 from ..models import (ApiKey, AuthType, IntegrationEndpoint, IntegrationEvent, Location, MessageStatus,
                       OutboundMessage, Role, Task, User, utcnow)
 from ..schemas import (ApiKeyCreated, ApiKeyIn, ApiKeyOut, ConfirmationResult, ConfirmationsIn, EndpointIn,
-                       EndpointOut, MessageDetail, MessageOut, Page)
+                       EndpointOut, MessageDetail, MessageOut, Page, RejectionResult, RejectionsIn)
 from ..security import new_api_key
-from ..services import dispatcher, integrations
+from ..services import dispatcher, exceptions, integrations
 from ..services import tasks as task_svc
 from ..services.common import get_or_404
 from ._util import like, paginate
@@ -201,6 +201,7 @@ def retry_message(msg_id: int, db: Session = Depends(get_db)):
     """Re-queue a FAILED / CANCELLED (or re-send a SENT) message. Same delivery id, so receivers can de-dupe."""
     m = get_or_404(db, OutboundMessage, msg_id, "Message")
     m.status, m.attempts, m.next_attempt_at, m.last_error = MessageStatus.PENDING, 0, utcnow(), None
+    exceptions.clear_for_reference(db, m.reference)  # re-sent: wait for the picking system's new answer
     return _msg_out(m, detail=True)
 
 
@@ -265,6 +266,7 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
                     raise WMSError(f"Location {c.to_location_code} not found")
                 dest_id = loc.id
             task_svc.complete(db, task, c.qty, user.username, dest_id)
+            exceptions.clear_for_task(db, task)  # the picking system has the work after all
             db.flush()
             sp.commit()
             results.append(ConfirmationResult(task_id=c.task_id, ok=True, status=task.status, qty_done=task.qty_done))
@@ -273,4 +275,22 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
             t = db.get(Task, c.task_id)
             results.append(ConfirmationResult(task_id=c.task_id, ok=False, error=e.message,
                                               status=t.status if t else None, qty_done=t.qty_done if t else None))
+    return results
+
+
+# ------------------------------------------------------------------ inbound: picking system did not take it
+@router.post("/rejections", response_model=list[RejectionResult])
+def report_rejections(body: RejectionsIn, db: Session = Depends(get_db), _: User = Depends(current_user)):
+    """The picking system (e.g. KFX, via its SOFTBOT) did not take an order or receipt: it rejected it, or could
+    not be reached. Each one is marked with the reason until it is re-sent (Message Log), the picking system
+    confirms work for it, or a supervisor clears it. Nothing else changes: the order and its tasks stay as they are.
+    An unknown reference comes back as ok=false."""
+    results = []
+    for r in body.rejections:
+        kind, target = exceptions.find(db, r.reference, r.task_type)
+        if target is None:
+            results.append(RejectionResult(reference=r.reference, ok=False, error="Order or receipt not found"))
+            continue
+        exceptions.record(db, target, r.system, r.reason)
+        results.append(RejectionResult(reference=r.reference, ok=True, kind=kind, number=target.number))
     return results

@@ -7,6 +7,7 @@ from ..deps import current_user, require_role
 from ..errors import WMSError
 from ..models import InboundLine, InboundOrder, InboundStatus, Item, Role, User
 from ..schemas import InboundIn, InboundOut, InboundSummary, Page, ReceiveIn, TaskOut
+from ..services import exceptions
 from ..services import inbound as svc
 from ..services.common import get_or_404, next_number
 from ._util import like, paginate
@@ -90,3 +91,13 @@ def cancel(inbound_id: int, db: Session = Depends(get_db)):
     order = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     svc.cancel(db, order)
     return _with_totals(order)
+
+
+@router.post("/{inbound_id}/clear-exception", response_model=InboundOut,
+             dependencies=[Depends(require_role(Role.SUPERVISOR))])
+def clear_inbound_exception(inbound_id: int, db: Session = Depends(get_db)):
+    """Dismiss the picking system's 'did not take it' note on a receipt."""
+    r = get_or_404(db, InboundOrder, inbound_id, "Receipt")
+    exceptions.clear(r)
+    db.flush()
+    return get_inbound(inbound_id, db)
