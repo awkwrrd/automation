@@ -14,6 +14,9 @@ def test_views_compile_for_sql_server():
     assert len(views) == len(support_views.VIEWS)
     inv = next(s for s in views if "support.inventory " in s)
     assert "warehouses_1.code AS warehouse" in inv and "ORDER BY" not in inv
+    # tables schema-qualified, so support.items etc. never resolve to the views themselves
+    assert "FROM dbo.inventory_balances JOIN dbo.locations AS locations_1" in inv and " JOIN dbo.items ON" in inv
+    assert " items " not in inv.replace("dbo.items", "")
     denies = [s for s in stmts if "DENY SELECT" in s]
     assert {t for t in support_views.PRIVATE_TABLES if any(f"dbo.{t} TO wms_support" in d for d in denies)} == \
         set(support_views.PRIVATE_TABLES)

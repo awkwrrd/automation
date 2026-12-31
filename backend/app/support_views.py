@@ -200,7 +200,10 @@ VIEWS: dict[str, Select] = {
 
 
 def view_sql(name: str, dialect) -> str:
-    return str(VIEWS[name].compile(dialect=dialect, compile_kwargs={"literal_binds": True}))
+    # On SQL Server a view in schema support looks up an unqualified name in support first (support.items would be
+    # the view itself), so the tables are written as dbo.<table> there.
+    kw = {"schema_translate_map": {None: "dbo"}, "render_schema_translate": True} if dialect.name == "mssql" else {}
+    return str(VIEWS[name].compile(dialect=dialect, compile_kwargs={"literal_binds": True}, **kw))
 
 
 def statements(dialect) -> list[str]:
