@@ -4,7 +4,8 @@ Dockyard runs on **Microsoft SQL Server 2022 Express** by default (PostgreSQL st
 connect with **SQL Server Management Studio (SSMS)** and read the data directly, with a read-only login.
 
 - `docker compose up -d --build` starts SQL Server Express in a container next to the WMS. It is free, with a 10 GB
-  limit per database (far more than Dockyard needs), and needs about 2 GB of RAM.
+  limit per database (far more than Dockyard needs), and needs about 2 GB of RAM. Its memory is capped at
+  2 GB (`MSSQL_MEMORY_LIMIT_MB` in `.env` changes that); the machine should have 4 GB or more in total.
 - On start, `mssql-init` creates the `wms` database (UTF-8, read-committed snapshot) and two logins:
   - `wms`: used by the WMS itself, owns the database.
   - `wms_support`: **read-only**, for SSMS. It can read every table and the `support` views, but not the tables

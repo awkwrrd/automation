@@ -12,6 +12,8 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Express
+      # Upper limit for SQL Server's memory. Without it SQL Server takes up to 80% of the machine's RAM.
+      MSSQL_MEMORY_LIMIT_MB: ${MSSQL_MEMORY_LIMIT_MB:-2048}
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-}
     ports: ["${MSSQL_PORT:-1433}:1433"]
     volumes: [mssqldata:/var/opt/mssql]
