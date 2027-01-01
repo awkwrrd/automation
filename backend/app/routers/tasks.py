@@ -20,7 +20,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(curren
 def list_tasks(status: str | None = None, task_type: str | None = None, warehouse_id: int | None = None,
                assigned_to: str | None = None, wave_id: int | None = None, order_id: int | None = None,
                q: str | None = None, open_only: bool = False, limit: int = 100, offset: int = 0,
-               db: Session = Depends(get_db)):
+               db: Session = Depends(get_db, scope="function")):
     fl = Location.__table__.alias("fl")
     stmt = (select(Task).join(Item, Item.id == Task.item_id)
             .outerjoin(fl, fl.c.id == Task.from_location_id)
@@ -50,12 +50,12 @@ def list_tasks(status: str | None = None, task_type: str | None = None, warehous
 
 
 @router.get("/{task_id}", response_model=TaskOut)
-def get_task(task_id: int, db: Session = Depends(get_db)):
+def get_task(task_id: int, db: Session = Depends(get_db, scope="function")):
     return get_or_404(db, Task, task_id, "Task")
 
 
 @router.post("/{task_id}/complete", response_model=TaskOut)
-def complete(task_id: int, body: TaskCompleteIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def complete(task_id: int, body: TaskCompleteIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     task = get_or_404(db, Task, task_id, "Task")
     svc.complete(db, task, body.qty, user.username, body.to_location_id)
     db.flush()
@@ -64,7 +64,7 @@ def complete(task_id: int, body: TaskCompleteIn, db: Session = Depends(get_db), 
 
 
 @router.post("/{task_id}/assign", response_model=TaskOut)
-def assign(task_id: int, body: TaskAssignIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def assign(task_id: int, body: TaskAssignIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     task = get_or_404(db, Task, task_id, "Task")
     if task.status not in (TaskStatus.OPEN, TaskStatus.IN_PROGRESS):
         raise WMSError(f"Task is {task.status}")
@@ -73,14 +73,14 @@ def assign(task_id: int, body: TaskAssignIn, db: Session = Depends(get_db), user
 
 
 @router.post("/{task_id}/cancel", response_model=TaskOut, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def cancel(task_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def cancel(task_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     task = get_or_404(db, Task, task_id, "Task")
     svc.cancel(db, task, user.username)
     return task
 
 
 @router.post("", response_model=TaskOut, status_code=201, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def create_move_task(body: MoveTaskIn, db: Session = Depends(get_db)):
+def create_move_task(body: MoveTaskIn, db: Session = Depends(get_db, scope="function")):
     """Create a manual move / replenishment task for a floor operator."""
     if body.task_type == TaskType.PICK:
         raise WMSError("Pick tasks are created by releasing orders")

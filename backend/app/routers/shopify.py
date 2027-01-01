@@ -111,13 +111,13 @@ def _need_store(db: Session) -> ShopifyStore:
 
 
 @router.get("/store", response_model=StoreOut | None, dependencies=[supervisor])
-def get_store(db: Session = Depends(get_db)):
+def get_store(db: Session = Depends(get_db, scope="function")):
     s = _store(db)
     return _out(db, s) if s else None
 
 
 @router.put("/store", response_model=StoreOut, dependencies=[admin])
-def save_store(body: StoreIn, db: Session = Depends(get_db)):
+def save_store(body: StoreIn, db: Session = Depends(get_db, scope="function")):
     s = _store(db) or ShopifyStore()
     domain = svc.normalize_domain(body.shop_domain)
     creds_changed = domain != s.shop_domain or body.auth_mode != s.auth_mode or body.client_id != s.client_id \
@@ -151,7 +151,7 @@ def save_store(body: StoreIn, db: Session = Depends(get_db)):
 
 
 @router.delete("/store", dependencies=[admin])
-def disconnect(db: Session = Depends(get_db)):
+def disconnect(db: Session = Depends(get_db, scope="function")):
     s = _need_store(db)
     for r in db.scalars(select(ShopifySyncRun).where(ShopifySyncRun.store_id == s.id)):
         db.delete(r)
@@ -166,38 +166,38 @@ def _manual(db: Session, kind: str, fn) -> RunOut:
 
 
 @router.post("/test", response_model=RunOut, dependencies=[admin])
-def test(db: Session = Depends(get_db)):
+def test(db: Session = Depends(get_db, scope="function")):
     return _manual(db, "TEST", svc.test_connection)
 
 
 @router.post("/import-products", response_model=RunOut, dependencies=[supervisor])
-def import_products(db: Session = Depends(get_db)):
+def import_products(db: Session = Depends(get_db, scope="function")):
     return _manual(db, "PRODUCTS", svc.import_products)
 
 
 @router.post("/sync-orders", response_model=RunOut, dependencies=[supervisor])
-def sync_orders(db: Session = Depends(get_db)):
+def sync_orders(db: Session = Depends(get_db, scope="function")):
     return _manual(db, "ORDERS", svc.import_orders)
 
 
 @router.post("/push-inventory", response_model=RunOut, dependencies=[supervisor])
-def push_inventory(full: bool = False, db: Session = Depends(get_db)):
+def push_inventory(full: bool = False, db: Session = Depends(get_db, scope="function")):
     return _manual(db, "INVENTORY", lambda d, s, c: svc.push_inventory(d, s, c, full=full))
 
 
 @router.post("/import-stock", response_model=RunOut, dependencies=[admin])
-def import_stock(location_id: int, db: Session = Depends(get_db)):
+def import_stock(location_id: int, db: Session = Depends(get_db, scope="function")):
     """One-time: bring Shopify's on-hand quantities into a WMS location (items without WMS stock only)."""
     return _manual(db, "STOCK_IMPORT", lambda d, s, c: svc.import_stock(d, s, c, location_id=location_id))
 
 
 @router.post("/fulfillments", response_model=RunOut, dependencies=[supervisor])
-def fulfillments(db: Session = Depends(get_db)):
+def fulfillments(db: Session = Depends(get_db, scope="function")):
     return _manual(db, "FULFILLMENTS", svc.process_fulfillments)
 
 
 @router.post("/orders/{order_id}/retry-fulfillment", dependencies=[supervisor])
-def retry_fulfillment(order_id: int, db: Session = Depends(get_db)):
+def retry_fulfillment(order_id: int, db: Session = Depends(get_db, scope="function")):
     o = get_or_404(db, OutboundOrder, order_id, "Order")
     if not o.shopify_order_id or o.status != "SHIPPED":
         raise WMSError("Only shipped Shopify orders can be fulfilled")
@@ -207,7 +207,7 @@ def retry_fulfillment(order_id: int, db: Session = Depends(get_db)):
 
 @router.get("/runs", dependencies=[supervisor])
 def runs(kind: str | None = None, status: str | None = None, limit: int = 50, offset: int = 0,
-         db: Session = Depends(get_db)):
+         db: Session = Depends(get_db, scope="function")):
     stmt = select(ShopifySyncRun).order_by(ShopifySyncRun.id.desc())
     if kind:
         stmt = stmt.where(ShopifySyncRun.kind == kind)

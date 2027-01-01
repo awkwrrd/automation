@@ -14,7 +14,7 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"], dependencies=[Depend
 
 
 @router.get("")
-def dashboard(warehouse_id: int | None = None, db: Session = Depends(get_db)):
+def dashboard(warehouse_id: int | None = None, db: Session = Depends(get_db, scope="function")):
     def wh(stmt, col):
         return stmt.where(col == warehouse_id) if warehouse_id else stmt
 

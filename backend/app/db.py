@@ -36,6 +36,9 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 def get_db() -> Iterator[Session]:
+    """One session per request, committed at the end. Routes use Depends(get_db, scope="function") so the commit
+    happens BEFORE the response is sent: with FastAPI's default ("request" scope) it ran after, and a client that
+    read straight back (create an order, then open it) could get 404 for a row not committed yet."""
     db = SessionLocal()
     try:
         yield db

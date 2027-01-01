@@ -85,12 +85,12 @@ def events():
 
 
 @router.get("/endpoints", response_model=list[EndpointOut], dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def list_endpoints(db: Session = Depends(get_db)):
+def list_endpoints(db: Session = Depends(get_db, scope="function")):
     return [_ep_out(db, e) for e in db.scalars(select(IntegrationEndpoint).order_by(IntegrationEndpoint.name))]
 
 
 @router.post("/endpoints", response_model=EndpointOut, status_code=201, dependencies=[admin])
-def create_endpoint(body: EndpointIn, db: Session = Depends(get_db)):
+def create_endpoint(body: EndpointIn, db: Session = Depends(get_db, scope="function")):
     ep = IntegrationEndpoint()
     _apply(ep, body)
     try:
@@ -103,7 +103,7 @@ def create_endpoint(body: EndpointIn, db: Session = Depends(get_db)):
 
 
 @router.put("/endpoints/{ep_id}", response_model=EndpointOut, dependencies=[admin])
-def update_endpoint(ep_id: int, body: EndpointIn, db: Session = Depends(get_db)):
+def update_endpoint(ep_id: int, body: EndpointIn, db: Session = Depends(get_db, scope="function")):
     ep = get_or_404(db, IntegrationEndpoint, ep_id, "Endpoint")
     _apply(ep, body)
     try:
@@ -115,7 +115,7 @@ def update_endpoint(ep_id: int, body: EndpointIn, db: Session = Depends(get_db))
 
 
 @router.delete("/endpoints/{ep_id}", dependencies=[admin])
-def delete_endpoint(ep_id: int, db: Session = Depends(get_db)):
+def delete_endpoint(ep_id: int, db: Session = Depends(get_db, scope="function")):
     ep = get_or_404(db, IntegrationEndpoint, ep_id, "Endpoint")
     for m in db.scalars(select(OutboundMessage).where(OutboundMessage.endpoint_id == ep.id)):
         db.delete(m)
@@ -124,7 +124,7 @@ def delete_endpoint(ep_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/endpoints/{ep_id}/generate-secret", dependencies=[admin])
-def generate_secret(ep_id: int, db: Session = Depends(get_db)):
+def generate_secret(ep_id: int, db: Session = Depends(get_db, scope="function")):
     """Create a new HMAC signing secret. It is returned once; copy it into the receiving system."""
     ep = get_or_404(db, IntegrationEndpoint, ep_id, "Endpoint")
     ep.signing_secret = "whsec_" + secrets.token_urlsafe(32)
@@ -132,7 +132,7 @@ def generate_secret(ep_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/endpoints/{ep_id}/test", response_model=MessageDetail, dependencies=[admin])
-def test_endpoint(ep_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def test_endpoint(ep_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     """Send a `test` event right now (bypassing the queue) and return the result."""
     ep = get_or_404(db, IntegrationEndpoint, ep_id, "Endpoint")
     body, raw = _test_body(db, ep, user.username)
@@ -156,7 +156,7 @@ def _test_body(db: Session, ep: IntegrationEndpoint, username: str) -> tuple[dic
 
 
 @router.post("/endpoints/preview", dependencies=[admin])
-def preview_endpoint(body: EndpointIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def preview_endpoint(body: EndpointIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     """Show the test/sample message exactly as an endpoint with these (unsaved) settings would send it."""
     ep = IntegrationEndpoint()
     _apply(ep, body)
@@ -209,7 +209,7 @@ def _msg_out(m: OutboundMessage, detail: bool = False, marks: dict[int, str] | N
 
 @router.get("/messages", response_model=Page[MessageOut], dependencies=[Depends(require_role(Role.SUPERVISOR))])
 def list_messages(endpoint_id: int | None = None, status: str | None = None, event: str | None = None,
-                  q: str | None = None, limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
+                  q: str | None = None, limit: int = 100, offset: int = 0, db: Session = Depends(get_db, scope="function")):
     stmt = select(OutboundMessage).options(joinedload(OutboundMessage.endpoint)).order_by(OutboundMessage.id.desc())
     if endpoint_id:
         stmt = stmt.where(OutboundMessage.endpoint_id == endpoint_id)
@@ -229,13 +229,13 @@ def list_messages(endpoint_id: int | None = None, status: str | None = None, eve
 
 
 @router.get("/messages/{msg_id}", response_model=MessageDetail, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def get_message(msg_id: int, db: Session = Depends(get_db)):
+def get_message(msg_id: int, db: Session = Depends(get_db, scope="function")):
     m = get_or_404(db, OutboundMessage, msg_id, "Message")
     return _msg_out(m, detail=True, marks=_marks(db, [m]))
 
 
 @router.post("/messages/{msg_id}/retry", response_model=MessageDetail, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def retry_message(msg_id: int, db: Session = Depends(get_db)):
+def retry_message(msg_id: int, db: Session = Depends(get_db, scope="function")):
     """Re-queue a FAILED / CANCELLED (or re-send a SENT) message. Same delivery id, so receivers can de-dupe."""
     m = get_or_404(db, OutboundMessage, msg_id, "Message")
     m.status, m.attempts, m.next_attempt_at, m.last_error = MessageStatus.PENDING, 0, utcnow(), None
@@ -244,7 +244,7 @@ def retry_message(msg_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/messages/{msg_id}/cancel", response_model=MessageDetail, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def cancel_message(msg_id: int, db: Session = Depends(get_db)):
+def cancel_message(msg_id: int, db: Session = Depends(get_db, scope="function")):
     m = get_or_404(db, OutboundMessage, msg_id, "Message")
     if m.status != MessageStatus.PENDING:
         raise WMSError(f"Message is {m.status}")
@@ -260,12 +260,12 @@ def _key_out(k: ApiKey, model=ApiKeyOut, **extra):
 
 
 @router.get("/api-keys", response_model=list[ApiKeyOut], dependencies=[admin])
-def list_keys(db: Session = Depends(get_db)):
+def list_keys(db: Session = Depends(get_db, scope="function")):
     return [_key_out(k) for k in db.scalars(select(ApiKey).options(joinedload(ApiKey.user)).order_by(ApiKey.id.desc()))]
 
 
 @router.post("/api-keys", response_model=ApiKeyCreated, status_code=201, dependencies=[admin])
-def create_key(body: ApiKeyIn, db: Session = Depends(get_db)):
+def create_key(body: ApiKeyIn, db: Session = Depends(get_db, scope="function")):
     """Create an API key acting as the given user (its role decides what the key may do).
     The plaintext key is returned once only."""
     user = get_or_404(db, User, body.user_id, "User")
@@ -277,7 +277,7 @@ def create_key(body: ApiKeyIn, db: Session = Depends(get_db)):
 
 
 @router.post("/api-keys/{key_id}/revoke", response_model=ApiKeyOut, dependencies=[admin])
-def revoke_key(key_id: int, db: Session = Depends(get_db)):
+def revoke_key(key_id: int, db: Session = Depends(get_db, scope="function")):
     rec = get_or_404(db, ApiKey, key_id, "API key")
     rec.active = False
     return _key_out(rec)
@@ -285,7 +285,7 @@ def revoke_key(key_id: int, db: Session = Depends(get_db)):
 
 # ------------------------------------------------------------------ inbound: task confirmations
 @router.post("/confirmations", response_model=list[ConfirmationResult])
-def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: User = Depends(current_user),
+def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user),
                   x_api_key: str | None = Header(default=None)):
     """Bulk-confirm tasks done by automation (picks, putaways, moves).
     Each confirmation is applied independently; one failure does not undo the others.
@@ -326,7 +326,7 @@ def confirm_tasks(body: ConfirmationsIn, db: Session = Depends(get_db), user: Us
 
 # ------------------------------------------------------------------ inbound: picking system did not take it
 @router.post("/rejections", response_model=list[RejectionResult])
-def report_rejections(body: RejectionsIn, db: Session = Depends(get_db), _: User = Depends(current_user)):
+def report_rejections(body: RejectionsIn, db: Session = Depends(get_db, scope="function"), _: User = Depends(current_user)):
     """The picking system (e.g. KFX, via its SOFTBOT) did not take an order or receipt: it rejected it, or could
     not be reached. Each one is marked with the reason until it is re-sent (Message Log), the picking system
     confirms work for it, or a supervisor clears it. Nothing else changes: the order and its tasks stay as they are.
