@@ -34,8 +34,10 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
                                orders used up (they are never shipped, so their picks stay reserved)
   POST /api/demo/wms-down      {"on": true | false}: while on, POST /api/automation/confirmations answers 503
                                ("WMS can't take updates" demo; no API key involved)
-  POST /api/demo/bad-message   {"order": "ORD000041"} before the order is released: its hand-over message goes out
-                               with the first line's SKU missing, so the SOFTBOT refuses it (services/demo_faults.py)
+  POST /api/demo/bad-message   {"order": "ORD000041", "fault": "missing_sku"} before the order is released: its
+                               hand-over message goes out with one mistake, so the SOFTBOT refuses it. fault:
+                               missing_sku | missing_quantity | quantity_as_text | task_id_as_text | bad_date
+                               (services/demo_faults.py)
   GET  /api/demo/bad-message/{order}       the problem, the message as sent (bad) and the corrected one
   POST /api/demo/bad-message/{order}/fix   sends the corrected message (same message, same delivery id)
 """
@@ -94,7 +96,7 @@ class WmsDown(BaseModel):
 
 class BadMessage(BaseModel):
     order: str = Field(min_length=1, max_length=32)
-    fault: Literal["missing_sku"] = "missing_sku"
+    fault: Literal["missing_sku", "missing_quantity", "quantity_as_text", "task_id_as_text", "bad_date"] = "missing_sku"
 
 
 class KeyPause(BaseModel):

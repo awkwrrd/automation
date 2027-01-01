@@ -96,3 +96,20 @@ def test_restock_tops_up_pickable_stock(client, admin, monkeypatch):
 def test_off_without_demo_tools(client, admin, monkeypatch):
     monkeypatch.setattr(settings, "demo_tools", False)
     assert client.post("/api/demo/bad-message", headers=admin, json={"order": "X"}).status_code == 404
+
+
+@pytest.mark.parametrize("fault,check", [
+    ("missing_quantity", lambda bad, good: "Quantity" not in bad["Lines"][0]["Tasks"][0] and good["Lines"][0]["Tasks"][0]["Quantity"] == 1),
+    ("quantity_as_text", lambda bad, good: bad["Lines"][0]["Tasks"][0]["Quantity"] == "1 each" and good["Lines"][0]["Tasks"][0]["Quantity"] == 1),
+    ("task_id_as_text", lambda bad, good: bad["Lines"][0]["Tasks"][0]["TaskId"] == "T-%d" % good["Lines"][0]["Tasks"][0]["TaskId"]),
+    ("bad_date", lambda bad, good: bad["OccurredAt"] == "12/31/2026 7:00 PM" and good["OccurredAt"].startswith("20")),
+])
+def test_bad_message_variants(client, admin, order_endpoint, fault, check):
+    o, _ = _order(client, admin)
+    assert client.post("/api/demo/bad-message", headers=admin, json={"order": o["number"], "fault": fault}).status_code == 200
+    client.post(f"/api/orders/{o['id']}/release", headers=admin)
+    got = client.get(f"/api/demo/bad-message/{o['number']}", headers=admin).json()
+    assert got["fault"] == fault and got["mark"]["bad"] and got["problem"], got
+    assert check(got["bad"], got["corrected"]), got
+    (_, sent, _), = _messages(order_endpoint, o["number"])
+    assert sent == got["bad"]
