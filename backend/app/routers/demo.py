@@ -5,7 +5,10 @@ Off unless WMS_DEMO_TOOLS=true (404 otherwise). Supervisor role. Used by the SOF
 
   GET  /api/demo/status        the mock's failure switch and which API keys are paused
   POST /api/demo/kfx-mock      {"mode": "normal" | "reject" | "down" | "not_found" | "expired", "path": "/api/goods-out-order"}
-                               (expired: 401 "API key expired" - credentials-expired demo, KFX side)
+                               (expired: 401 "API key expired" - credentials-expired demo, KFX side;
+                               busy + "busy_count": 503 for the first tries of each order - KFX busy demo;
+                               slow + "delay_s": answers after delay_s (default 105 s, past the SBP's 100 s
+                               timeout), a repeat of that order answers 3012 already exists - KFX too slow demo)
                                sets the failure switch of the mock picking system (tools/mock_picking), which
                                stands in for KFX: reject = 200 with Success false, down = 503, not_found = 404
   POST /api/demo/api-keys      {"name": "SOFTBOT", "paused": true | false}
@@ -61,8 +64,10 @@ def enabled() -> None:
 
 
 class MockMode(BaseModel):
-    mode: Literal["normal", "reject", "down", "not_found", "expired"]
+    mode: Literal["normal", "reject", "down", "not_found", "expired", "busy", "slow"]
     path: str | None = Field(default=None, max_length=200)
+    busy_count: int = Field(default=2, ge=1, le=5)      # busy: 503 answers per order before it is accepted
+    delay_s: float = Field(default=105, ge=1, le=600)   # slow: seconds before the (late) answer
 
 
 class Finish(BaseModel):
@@ -119,7 +124,7 @@ def _paused(db: Session) -> list[str]:
 
 
 @router.get("/status", dependencies=[Depends(enabled)])
-def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
+def status(db: Session = Depends(get_db, scope="function"), _: User = Depends(supervisor)):
     try:
         mock = _mock("GET")
     except HTTPException as e:
@@ -130,7 +135,7 @@ def status(db: Session = Depends(get_db), _: User = Depends(supervisor)):
 
 
 @router.post("/kfx-finish", dependencies=[Depends(enabled)])
-def kfx_finish(body: Finish, db: Session = Depends(get_db), _: User = Depends(supervisor)):
+def kfx_finish(body: Finish, db: Session = Depends(get_db, scope="function"), _: User = Depends(supervisor)):
     return kfx_sim.finish(db, body.orders, body.receipts, body.delay_min, body.delay_max, body.short_percent,
                           cancel=body.cancel, outcomes=body.outcomes, include_not_taken=body.include_not_taken,
                           repeat=body.repeat)
@@ -147,7 +152,7 @@ def set_mock(body: MockMode, _: User = Depends(supervisor)):
 
 
 @router.post("/api-keys", dependencies=[Depends(enabled)])
-def pause_keys(body: KeyPause, db: Session = Depends(get_db), _: User = Depends(supervisor),
+def pause_keys(body: KeyPause, db: Session = Depends(get_db, scope="function"), _: User = Depends(supervisor),
                x_api_key: str | None = Header(default=None), authorization: str | None = Header(default=None)):
     caller = x_api_key or (authorization[7:] if authorization and authorization.startswith("Bearer wms_") else None)
     if body.softbot:
@@ -178,7 +183,7 @@ def arm_bad_message(body: BadMessage, _: User = Depends(supervisor)):
 
 
 @router.get("/bad-message/{order}", dependencies=[Depends(enabled)])
-def bad_message(order: str, db: Session = Depends(get_db), _: User = Depends(supervisor)):
+def bad_message(order: str, db: Session = Depends(get_db, scope="function"), _: User = Depends(supervisor)):
     out = demo_faults.info(db, order)
     if out is None:
         raise HTTPException(404, f"No bad message was sent for {order}")
@@ -186,7 +191,7 @@ def bad_message(order: str, db: Session = Depends(get_db), _: User = Depends(sup
 
 
 @router.post("/bad-message/{order}/fix", dependencies=[Depends(enabled)])
-def fix_bad_message(order: str, db: Session = Depends(get_db), _: User = Depends(supervisor)):
+def fix_bad_message(order: str, db: Session = Depends(get_db, scope="function"), _: User = Depends(supervisor)):
     out = demo_faults.fix(db, order)
     if out is None:
         raise HTTPException(404, f"No bad message was sent for {order}")
@@ -200,5 +205,5 @@ def set_wms_down(body: WmsDown, _: User = Depends(supervisor)):
 
 
 @router.post("/restock", dependencies=[Depends(enabled)])
-def restock(body: Restock, db: Session = Depends(get_db), user: User = Depends(supervisor)):
+def restock(body: Restock, db: Session = Depends(get_db, scope="function"), user: User = Depends(supervisor)):
     return demo_faults.restock(db, body.warehouse_id, body.minimum, max(body.top_up_to, body.minimum), user.username)

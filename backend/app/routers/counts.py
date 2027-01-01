@@ -25,7 +25,7 @@ def _out(count: CycleCount, model=CountOut, hide_expected: bool = False):
 
 @router.get("", response_model=Page[CountSummary])
 def list_counts(status: str | None = None, warehouse_id: int | None = None, limit: int = 50, offset: int = 0,
-                db: Session = Depends(get_db)):
+                db: Session = Depends(get_db, scope="function")):
     stmt = select(CycleCount).options(selectinload(CycleCount.lines)).order_by(CycleCount.id.desc())
     if status:
         stmt = stmt.where(CycleCount.status == status)
@@ -36,19 +36,19 @@ def list_counts(status: str | None = None, warehouse_id: int | None = None, limi
 
 
 @router.post("", response_model=CountOut, status_code=201)
-def create_count(body: CountIn, db: Session = Depends(get_db), user: User = Depends(require_role(Role.SUPERVISOR))):
+def create_count(body: CountIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(require_role(Role.SUPERVISOR))):
     count = svc.create(db, body.warehouse_id, user.username, location_ids=body.location_ids, zone_id=body.zone_id,
                        item_id=body.item_id, description=body.description, blind=body.blind)
     return _out(count)
 
 
 @router.get("/{count_id}", response_model=CountOut)
-def get_count(count_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def get_count(count_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     return _out(get_or_404(db, CycleCount, count_id, "Count"), hide_expected=user.role == Role.OPERATOR)
 
 
 @router.post("/{count_id}/record", response_model=CountOut)
-def record(count_id: int, entries: list[CountEntryIn], db: Session = Depends(get_db),
+def record(count_id: int, entries: list[CountEntryIn], db: Session = Depends(get_db, scope="function"),
            user: User = Depends(current_user)):
     count = get_or_404(db, CycleCount, count_id, "Count")
     svc.record(db, count, [e.model_dump() for e in entries], user.username)
@@ -57,14 +57,14 @@ def record(count_id: int, entries: list[CountEntryIn], db: Session = Depends(get
 
 
 @router.post("/{count_id}/complete", response_model=CountOut)
-def complete(count_id: int, db: Session = Depends(get_db), user: User = Depends(require_role(Role.SUPERVISOR))):
+def complete(count_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(require_role(Role.SUPERVISOR))):
     count = get_or_404(db, CycleCount, count_id, "Count")
     svc.complete(db, count, user.username)
     return _out(count)
 
 
 @router.post("/{count_id}/cancel", response_model=CountOut)
-def cancel(count_id: int, db: Session = Depends(get_db), _: User = Depends(require_role(Role.SUPERVISOR))):
+def cancel(count_id: int, db: Session = Depends(get_db, scope="function"), _: User = Depends(require_role(Role.SUPERVISOR))):
     count = get_or_404(db, CycleCount, count_id, "Count")
     if count.status == CountStatus.OPEN:
         count.status = CountStatus.CANCELLED

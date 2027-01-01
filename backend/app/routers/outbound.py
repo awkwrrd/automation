@@ -26,7 +26,7 @@ def _summary(order: OutboundOrder, model=OrderOut):
 @router.get("/orders", response_model=Page[OrderSummary])
 def list_orders(status: str | None = None, warehouse_id: int | None = None, q: str | None = None,
                 wave_id: int | None = None, unwaved: bool = False, open_only: bool = False,
-                limit: int = 50, offset: int = 0, db: Session = Depends(get_db)):
+                limit: int = 50, offset: int = 0, db: Session = Depends(get_db, scope="function")):
     stmt = (select(OutboundOrder).options(selectinload(OutboundOrder.lines), selectinload(OutboundOrder.wave))
             .order_by(OutboundOrder.priority, OutboundOrder.id.desc()))
     if status:
@@ -48,7 +48,7 @@ def list_orders(status: str | None = None, warehouse_id: int | None = None, q: s
 
 
 @router.post("/orders", response_model=OrderOut, status_code=201)
-def create_order(body: OrderIn, db: Session = Depends(get_db)):
+def create_order(body: OrderIn, db: Session = Depends(get_db, scope="function")):
     if body.external_id and db.scalar(select(OutboundOrder.id).where(
             OutboundOrder.external_id == body.external_id, OutboundOrder.channel == body.channel)):
         raise WMSError(f"Order with external id {body.external_id} already exists", 409)
@@ -64,7 +64,7 @@ def create_order(body: OrderIn, db: Session = Depends(get_db)):
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)
-def get_order(order_id: int, db: Session = Depends(get_db)):
+def get_order(order_id: int, db: Session = Depends(get_db, scope="function")):
     return _summary(get_or_404(db, OutboundOrder, order_id, "Order"))
 
 
@@ -73,14 +73,14 @@ def _act(order_id: int, db: Session):
 
 
 @router.post("/orders/{order_id}/allocate", response_model=OrderOut, dependencies=[supervisor])
-def allocate(order_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def allocate(order_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     order = _act(order_id, db)
     svc.allocate(db, order, user.username)
     return _summary(order)
 
 
 @router.post("/orders/{order_id}/release", response_model=OrderOut, dependencies=[supervisor])
-def release(order_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def release(order_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     """Allocate whatever is still needed, then create pick tasks."""
     order = _act(order_id, db)
     if order.status in (OrderStatus.NEW, OrderStatus.PARTIALLY_ALLOCATED):
@@ -92,27 +92,27 @@ def release(order_id: int, db: Session = Depends(get_db), user: User = Depends(c
 
 
 @router.post("/orders/{order_id}/deallocate", response_model=OrderOut, dependencies=[supervisor])
-def deallocate(order_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def deallocate(order_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     order = _act(order_id, db)
     svc.deallocate(db, order, user.username)
     return _summary(order)
 
 
 @router.post("/orders/{order_id}/cancel", response_model=OrderOut, dependencies=[supervisor])
-def cancel(order_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def cancel(order_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     order = _act(order_id, db)
     svc.cancel(db, order, user.username)
     return _summary(order)
 
 
 @router.post("/orders/{order_id}/pack", response_model=ShipmentOut)
-def pack(order_id: int, body: PackIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def pack(order_id: int, body: PackIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     return svc.pack(db, _act(order_id, db), user.username, carrier=body.carrier, service=body.service,
                     packages=body.packages, weight=body.weight)
 
 
 @router.post("/orders/{order_id}/ship", response_model=ShipmentOut)
-def ship(order_id: int, body: ShipIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def ship(order_id: int, body: ShipIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     return svc.ship(db, _act(order_id, db), user.username, tracking_number=body.tracking_number,
                     carrier=body.carrier)
 
@@ -129,7 +129,7 @@ def _wave_out(db: Session, wave: Wave) -> WaveOut:
 
 @router.get("/waves", response_model=Page[WaveOut])
 def list_waves(status: str | None = None, warehouse_id: int | None = None, limit: int = 50, offset: int = 0,
-               db: Session = Depends(get_db)):
+               db: Session = Depends(get_db, scope="function")):
     stmt = select(Wave).options(selectinload(Wave.orders)).order_by(Wave.id.desc())
     if status:
         stmt = stmt.where(Wave.status == status)
@@ -140,22 +140,22 @@ def list_waves(status: str | None = None, warehouse_id: int | None = None, limit
 
 
 @router.post("/waves", response_model=WaveOut, status_code=201, dependencies=[supervisor])
-def create_wave(body: WaveIn, db: Session = Depends(get_db)):
+def create_wave(body: WaveIn, db: Session = Depends(get_db, scope="function")):
     return _wave_out(db, svc.create_wave(db, body.warehouse_id, body.order_ids, body.description))
 
 
 @router.get("/waves/{wave_id}", response_model=WaveOut)
-def get_wave(wave_id: int, db: Session = Depends(get_db)):
+def get_wave(wave_id: int, db: Session = Depends(get_db, scope="function")):
     return _wave_out(db, get_or_404(db, Wave, wave_id, "Wave"))
 
 
 @router.post("/waves/{wave_id}/release", dependencies=[supervisor])
-def release_wave(wave_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def release_wave(wave_id: int, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     return svc.release_wave(db, get_or_404(db, Wave, wave_id, "Wave"), user.username)
 
 
 @router.post("/orders/{order_id}/clear-exception", response_model=OrderOut, dependencies=[supervisor])
-def clear_order_exception(order_id: int, db: Session = Depends(get_db)):
+def clear_order_exception(order_id: int, db: Session = Depends(get_db, scope="function")):
     """Dismiss the picking system's 'did not take it' note on an order."""
     o = get_or_404(db, OutboundOrder, order_id, "Order")
     exceptions.clear(o)

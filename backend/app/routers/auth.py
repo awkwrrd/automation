@@ -13,7 +13,7 @@ router = APIRouter(tags=["auth & users"])
 
 
 @router.post("/auth/login", response_model=LoginOut)
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, db: Session = Depends(get_db, scope="function")):
     user = db.scalar(select(User).where(User.username == body.username))
     if not user or not user.active or not verify_password(body.password, user.password_hash):
         raise HTTPException(401, "Invalid username or password")
@@ -48,12 +48,12 @@ def meta():
 
 
 @router.get("/users", response_model=list[UserOut])
-def list_users(db: Session = Depends(get_db), _=Depends(require_role(Role.SUPERVISOR))):
+def list_users(db: Session = Depends(get_db, scope="function"), _=Depends(require_role(Role.SUPERVISOR))):
     return db.scalars(select(User).order_by(User.username)).all()
 
 
 @router.post("/users", response_model=UserOut, status_code=201)
-def create_user(body: UserIn, db: Session = Depends(get_db), _=Depends(require_role(Role.ADMIN))):
+def create_user(body: UserIn, db: Session = Depends(get_db, scope="function"), _=Depends(require_role(Role.ADMIN))):
     if db.scalar(select(User).where(User.username == body.username)):
         raise HTTPException(409, "Username already exists")
     if not body.password:
@@ -65,7 +65,7 @@ def create_user(body: UserIn, db: Session = Depends(get_db), _=Depends(require_r
 
 
 @router.put("/users/{user_id}", response_model=UserOut)
-def update_user(user_id: int, body: UserIn, db: Session = Depends(get_db),
+def update_user(user_id: int, body: UserIn, db: Session = Depends(get_db, scope="function"),
                 actor: User = Depends(require_role(Role.ADMIN))):
     user = db.get(User, user_id)
     if not user:

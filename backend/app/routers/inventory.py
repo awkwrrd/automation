@@ -18,7 +18,7 @@ router = APIRouter(prefix="/inventory", tags=["inventory"])
 def balances(warehouse_id: int | None = None, item_id: int | None = None, location_id: int | None = None,
              zone_id: int | None = None, status: str | None = None, q: str | None = None,
              location: str | None = None, lot: str | None = None, limit: int = 100, offset: int = 0,
-             db: Session = Depends(get_db)):
+             db: Session = Depends(get_db, scope="function")):
     stmt = (select(InventoryBalance, Zone.code)
             .join(Item, Item.id == InventoryBalance.item_id)
             .join(Location, Location.id == InventoryBalance.location_id)
@@ -56,7 +56,7 @@ def balances(warehouse_id: int | None = None, item_id: int | None = None, locati
 
 
 @router.post("/adjust")
-def adjust(body: AdjustIn, db: Session = Depends(get_db), user: User = Depends(require_role(Role.SUPERVISOR))):
+def adjust(body: AdjustIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(require_role(Role.SUPERVISOR))):
     svc.adjust(db, item_id=body.item_id, location_id=body.location_id, qty_delta=body.qty,
                reason_code=body.reason_code, username=user.username, lot=body.lot_number, status=body.status,
                expiration_date=body.expiration_date, notes=body.notes)
@@ -64,7 +64,7 @@ def adjust(body: AdjustIn, db: Session = Depends(get_db), user: User = Depends(r
 
 
 @router.post("/move")
-def move(body: MoveIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def move(body: MoveIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     svc.move(db, item_id=body.item_id, from_location_id=body.from_location_id,
              to_location_id=body.to_location_id, qty=body.qty, username=user.username,
              lot=body.lot_number, status=body.status, notes=body.notes)
@@ -72,7 +72,7 @@ def move(body: MoveIn, db: Session = Depends(get_db), user: User = Depends(curre
 
 
 @router.post("/status")
-def change_status(body: StatusChangeIn, db: Session = Depends(get_db),
+def change_status(body: StatusChangeIn, db: Session = Depends(get_db, scope="function"),
                   user: User = Depends(require_role(Role.SUPERVISOR))):
     svc.change_status(db, item_id=body.item_id, location_id=body.location_id, qty=body.qty,
                       from_status=body.from_status, to_status=body.to_status, username=user.username,
@@ -84,7 +84,7 @@ def change_status(body: StatusChangeIn, db: Session = Depends(get_db),
 def transactions(item_id: int | None = None, location_id: int | None = None, txn_type: str | None = None,
                  q: str | None = None, reference: str | None = None, username: str | None = None,
                  date_from: datetime | None = None, date_to: datetime | None = None,
-                 limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
+                 limit: int = 100, offset: int = 0, db: Session = Depends(get_db, scope="function")):
     stmt = (select(InventoryTransaction).join(Item, Item.id == InventoryTransaction.item_id)
             .options(joinedload(InventoryTransaction.item), joinedload(InventoryTransaction.from_location),
                      joinedload(InventoryTransaction.to_location))

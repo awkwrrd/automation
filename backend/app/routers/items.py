@@ -49,7 +49,7 @@ def _out(item: Item, on_hand=0, allocated=0, available=0) -> ItemOut:
 @router.get("", response_model=Page[ItemOut])
 def list_items(q: str | None = None, category: str | None = None, active: bool | None = None,
                low_stock: bool = False, limit: int = 50, offset: int = 0, sort: str = "sku",
-               db: Session = Depends(get_db)):
+               db: Session = Depends(get_db, scope="function")):
     s = _stock_subquery()
     stmt = (select(Item, s.c.on_hand, s.c.allocated, s.c.available)
             .outerjoin(s, s.c.item_id == Item.id).options(joinedload(Item.default_location)))
@@ -70,12 +70,12 @@ def list_items(q: str | None = None, category: str | None = None, active: bool |
 
 
 @router.get("/categories", response_model=list[str])
-def categories(db: Session = Depends(get_db)):
+def categories(db: Session = Depends(get_db, scope="function")):
     return [c for c in db.scalars(select(Item.category).where(Item.category.is_not(None)).distinct().order_by(Item.category))]
 
 
 @router.get("/lookup", response_model=ItemOut)
-def lookup(code: str, db: Session = Depends(get_db)):
+def lookup(code: str, db: Session = Depends(get_db, scope="function")):
     """Scan lookup by SKU or barcode."""
     c = code.strip()
     item = db.scalar(select(Item).where(or_(func.upper(Item.sku) == c.upper(), Item.barcode == c)))
@@ -85,7 +85,7 @@ def lookup(code: str, db: Session = Depends(get_db)):
 
 
 @router.get("/export.csv")
-def export_csv(db: Session = Depends(get_db)):
+def export_csv(db: Session = Depends(get_db, scope="function")):
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=CSV_FIELDS)
     w.writeheader()
@@ -97,7 +97,7 @@ def export_csv(db: Session = Depends(get_db)):
 
 
 @router.post("/import", dependencies=[supervisor])
-async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db, scope="function")):
     """Upsert items by SKU from a CSV (same columns as the export; only `sku` and `name` required)."""
     text = (await file.read()).decode("utf-8-sig")
     reader = csv.DictReader(io.StringIO(text))
@@ -148,7 +148,7 @@ async def import_csv(file: UploadFile = File(...), db: Session = Depends(get_db)
 
 
 @router.get("/{item_id}", response_model=ItemOut)
-def get_item(item_id: int, db: Session = Depends(get_db)):
+def get_item(item_id: int, db: Session = Depends(get_db, scope="function")):
     s = _stock_subquery()
     row = db.execute(select(Item, s.c.on_hand, s.c.allocated, s.c.available)
                      .outerjoin(s, s.c.item_id == Item.id).where(Item.id == item_id)).first()
@@ -158,7 +158,7 @@ def get_item(item_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=ItemOut, status_code=201, dependencies=[supervisor])
-def create_item(body: ItemIn, db: Session = Depends(get_db)):
+def create_item(body: ItemIn, db: Session = Depends(get_db, scope="function")):
     item = Item(**body.model_dump())
     try:
         db.add(item)
@@ -170,7 +170,7 @@ def create_item(body: ItemIn, db: Session = Depends(get_db)):
 
 
 @router.put("/{item_id}", response_model=ItemOut, dependencies=[supervisor])
-def update_item(item_id: int, body: ItemIn, db: Session = Depends(get_db)):
+def update_item(item_id: int, body: ItemIn, db: Session = Depends(get_db, scope="function")):
     item = db.get(Item, item_id)
     if not item:
         raise HTTPException(404, "Item not found")

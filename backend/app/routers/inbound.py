@@ -24,7 +24,7 @@ def _with_totals(order: InboundOrder, model=InboundOut):
 
 @router.get("", response_model=Page[InboundSummary])
 def list_inbound(status: str | None = None, warehouse_id: int | None = None, q: str | None = None,
-                 open_only: bool = False, limit: int = 50, offset: int = 0, db: Session = Depends(get_db)):
+                 open_only: bool = False, limit: int = 50, offset: int = 0, db: Session = Depends(get_db, scope="function")):
     stmt = select(InboundOrder).options(selectinload(InboundOrder.lines), selectinload(InboundOrder.supplier)) \
         .order_by(InboundOrder.id.desc())
     if status:
@@ -41,7 +41,7 @@ def list_inbound(status: str | None = None, warehouse_id: int | None = None, q: 
 
 @router.post("", response_model=InboundOut, status_code=201,
              dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def create_inbound(body: InboundIn, db: Session = Depends(get_db)):
+def create_inbound(body: InboundIn, db: Session = Depends(get_db, scope="function")):
     order = InboundOrder(number=next_number(db, "inbound"),
                          **body.model_dump(exclude={"lines"}))
     for i, line in enumerate(body.lines, start=1):
@@ -53,12 +53,12 @@ def create_inbound(body: InboundIn, db: Session = Depends(get_db)):
 
 
 @router.get("/{inbound_id}", response_model=InboundOut)
-def get_inbound(inbound_id: int, db: Session = Depends(get_db)):
+def get_inbound(inbound_id: int, db: Session = Depends(get_db, scope="function")):
     return _with_totals(get_or_404(db, InboundOrder, inbound_id, "Receipt"))
 
 
 @router.post("/{inbound_id}/receive", response_model=TaskOut | None)
-def receive(inbound_id: int, body: ReceiveIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def receive(inbound_id: int, body: ReceiveIn, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     order = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     return svc.receive(db, order, body.line_id, body.qty, user.username, location_id=body.location_id,
                        lot=body.lot_number, expiration_date=body.expiration_date,
@@ -67,7 +67,7 @@ def receive(inbound_id: int, body: ReceiveIn, db: Session = Depends(get_db), use
 
 @router.post("/{inbound_id}/lines", response_model=InboundOut,
              dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def add_line(inbound_id: int, item_id: int, qty_expected: int, db: Session = Depends(get_db)):
+def add_line(inbound_id: int, item_id: int, qty_expected: int, db: Session = Depends(get_db, scope="function")):
     order = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     if order.status in (InboundStatus.CLOSED, InboundStatus.CANCELLED):
         raise WMSError(f"Receipt is {order.status}")
@@ -80,14 +80,14 @@ def add_line(inbound_id: int, item_id: int, qty_expected: int, db: Session = Dep
 
 
 @router.post("/{inbound_id}/close", response_model=InboundOut, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def close(inbound_id: int, db: Session = Depends(get_db)):
+def close(inbound_id: int, db: Session = Depends(get_db, scope="function")):
     order = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     svc.close(db, order)
     return _with_totals(order)
 
 
 @router.post("/{inbound_id}/cancel", response_model=InboundOut, dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def cancel(inbound_id: int, db: Session = Depends(get_db)):
+def cancel(inbound_id: int, db: Session = Depends(get_db, scope="function")):
     order = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     svc.cancel(db, order)
     return _with_totals(order)
@@ -95,7 +95,7 @@ def cancel(inbound_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{inbound_id}/clear-putaway-issue", response_model=InboundOut,
              dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def clear_putaway_issue(inbound_id: int, db: Session = Depends(get_db)):
+def clear_putaway_issue(inbound_id: int, db: Session = Depends(get_db, scope="function")):
     """Dismiss the 'put away less / more than sent' note once someone has dealt with it."""
     r = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     r.putaway_issue = None
@@ -106,7 +106,7 @@ def clear_putaway_issue(inbound_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{inbound_id}/clear-exception", response_model=InboundOut,
              dependencies=[Depends(require_role(Role.SUPERVISOR))])
-def clear_inbound_exception(inbound_id: int, db: Session = Depends(get_db)):
+def clear_inbound_exception(inbound_id: int, db: Session = Depends(get_db, scope="function")):
     """Dismiss the picking system's 'did not take it' note on a receipt."""
     r = get_or_404(db, InboundOrder, inbound_id, "Receipt")
     exceptions.clear(r)

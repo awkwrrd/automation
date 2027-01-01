@@ -18,6 +18,11 @@ Testing failure handling: add ?status=503 (or any code) to the SOFTBOT's URL pat
   GET  /_control           the current failure mode
   POST /_control           {"mode": "normal" | "reject" | "down" | "not_found" | "expired", "path": "/api/goods-out-order"}
                            expired: answers 401 "API key expired" whatever key is sent (credentials-expired demo)
+                           busy: the first "busy_count" (default 2) POSTs of each order answer 503 "KFX is busy",
+                             then it is accepted - the SOFTBOT's retries (HttpResponseCodesToRetry) get it through
+                           slow: answers only after "delay_s" seconds (default 105, past the SBP's 100 s timeout)
+                             but accepts the order; a later POST of the same order answers like KFX: 3012
+                             "Order Number already exists" (KFX-too-slow demo)
                            reject = 200 with Success false and a KFX error; down = 503; not_found = 404.
                            "path" limits it to POSTs on that path (ending), none = every path.
                            Needs the API key like the page. Dockyard's demo API calls this for the tracker.
@@ -41,8 +46,11 @@ MESSAGES: deque = deque(maxlen=500)
 LOCK = threading.Lock()
 SEQ = [0]
 TOKENS: set[str] = set()
-FAULT = {"mode": "normal", "path": None, "set_at": None}
-FAULT_STATUS = {"normal": None, "reject": 200, "down": 503, "not_found": 404, "expired": 401}
+FAULT = {"mode": "normal", "path": None, "set_at": None, "busy_count": 2, "delay_s": 105,
+         "busy_answers": 0, "slow_held": 0, "already_exists": 0}
+FAULT_STATUS = {"normal": None, "reject": 200, "down": 503, "not_found": 404, "expired": 401, "busy": 503, "slow": 200}
+ATTEMPTS: dict[str, int] = {}     # busy: POSTs seen per order (path + order number)
+SLOW_SEEN: set[str] = set()       # slow: orders accepted late; a repeat answers "already exists"
 
 # KFX-style answers per operation (path ending): what KFX says on success, and a typical rejection
 KFX_OPS = [
@@ -81,7 +89,9 @@ def fault_text() -> str:
         return ""
     what = {"reject": "answers 200 with Success false (KFX rejects the message)", "down": "answers 503 (down)",
             "not_found": "answers 404 (no such operation)",
-            "expired": "answers 401 (the API key has expired)"}[mode]
+            "expired": "answers 401 (the API key has expired)",
+            "busy": "answers 503 (busy) to the first tries of each order",
+            "slow": "answers only after a long delay (past the SBP's timeout)"}[mode]
     return f"Failure switch ON: {'POST ' + only if only else 'every POST'} {what}"
 
 
@@ -158,11 +168,14 @@ def make_handler(args):
 
         def _send(self, code: int, obj=None, text: str | None = None, ctype="application/json"):
             data = text.encode() if text is not None else json.dumps(obj).encode()
-            self.send_response(code)
-            self.send_header("Content-Type", ctype if text is None or ctype != "application/json" else "text/plain")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype if text is None or ctype != "application/json" else "text/plain")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):   # the caller gave up waiting (slow mode: SBP timeout)
+                print(f"[{now()}] the caller had already hung up; answer not delivered", flush=True)
 
         def _viewer_ok(self) -> bool:
             if not args.api_key:
@@ -233,6 +246,32 @@ def make_handler(args):
                 pretty = json.dumps(body, indent=2)
             except ValueError:
                 body, pretty = None, raw.decode(errors="replace")
+            op = kfx_op(url.path)
+            ref = (str(body.get("OrderNumber") or body.get("TransactionId") or "") if isinstance(body, dict) else "")
+            key = url.path.split("?")[0].rstrip("/") + "|" + ref
+            extra = None
+            if not reject and ref:
+                with LOCK:
+                    seen = key in SLOW_SEEN
+                    if seen:
+                        FAULT["already_exists"] += 1
+                    elif fault == "busy":
+                        ATTEMPTS[key] = ATTEMPTS.get(key, 0) + 1
+                        if ATTEMPTS[key] <= int(FAULT["busy_count"]):
+                            FAULT["busy_answers"] += 1
+                            extra = "busy"
+                    elif fault == "slow":
+                        FAULT["slow_held"] += 1
+                        delay = float(FAULT["delay_s"])
+                        SLOW_SEEN.add(key)   # KFX has the order from the moment it arrives, however late it answers
+                if seen and op:
+                    extra, status = "exists", 200
+                elif fault == "busy" and extra is None:
+                    fault, status = "normal", int(q.get("status", [args.status])[0])
+                elif fault == "slow":
+                    print(f"[{now()}] slow: holding {ref} for {delay:.0f} s", flush=True)
+                    time.sleep(delay)
+                    fault = "normal"
             with LOCK:
                 SEQ[0] += 1
                 mid = SEQ[0]
@@ -245,7 +284,12 @@ def make_handler(args):
             # Reply in the shape KFX-style SOFTBOT workflows check: TransactionId / ErrorCode / Success / Description
             txn = body.get("TransactionId") if isinstance(body, dict) else None
             reply = {"TransactionId": txn or f"mock-{mid}", "id": mid, "received_at": now()}
-            op = kfx_op(url.path)
+            if extra == "exists":
+                return self._send(200, {**reply, "ErrorCode": op[2], "Success": False, "accepted": False,
+                                        "Description": op[3]})
+            if extra == "busy":
+                return self._send(503, {**reply, "ErrorCode": 503, "Success": False, "accepted": False,
+                                        "Description": "KFX is busy, try again later"})
             if fault == "reject":
                 code, text = (op[2], op[3]) if op else (5, "Message rejected (mock failure switch)")
                 return self._send(200, {**reply, "ErrorCode": code, "Success": False, "accepted": False,
@@ -276,6 +320,11 @@ def make_handler(args):
             path = req.get("path") or None
             with LOCK:
                 FAULT.update(mode=mode, path=path if mode != "normal" else None, set_at=now())
+                if mode in ("busy", "slow"):   # a new run of the demo starts counting from zero
+                    FAULT.update(busy_count=max(1, min(5, int(req.get("busy_count") or 2))),
+                                 delay_s=max(1, min(600, float(req.get("delay_s") or 105))),
+                                 busy_answers=0, slow_held=0, already_exists=0)
+                    ATTEMPTS.clear()
                 state = dict(FAULT)
             print(f"[{now()}] failure switch: {fault_text() or 'normal'}", flush=True)
             return self._send(200, state)

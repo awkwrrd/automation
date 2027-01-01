@@ -22,7 +22,7 @@ def _api_key_user(db: Session, key: str) -> User:
 
 
 def current_user(authorization: str | None = Header(default=None), x_api_key: str | None = Header(default=None),
-                 db: Session = Depends(get_db)) -> User:
+                 db: Session = Depends(get_db, scope="function")) -> User:
     """Accepts a login token (`Authorization: Bearer <token>`) or an API key
     (`X-API-Key: wms_...` or `Authorization: Bearer wms_...`)."""
     if x_api_key:
