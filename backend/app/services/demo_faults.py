@@ -1,7 +1,8 @@
 """Demo tools: send one order to the SOFTBOT Platform with a mistake in it, then the corrected message.
 
 For the order tracker's "Bad order from the WMS" demo (WMS_DEMO_TOOLS=true): arm(order) before the order is released;
-when its hand-over message is queued, the first line loses its SKU (the SOFTBOT's schema check refuses it: the SBP
+when its hand-over message is queued, it gets one mistake (FAULTS: line 1 without its SKU, its task without a quantity,
+the quantity or task id as text, OccurredAt not ISO 8601) - the SOFTBOT's schema check refuses it: the SBP
 answers 400, the run faults with the order number as its correlation id, and Dockyard marks the message FAILED with
 the SBP's answer). The good message is kept, and fix(order) puts it back on the same message and sends it again.
 Nothing is stored in the database: a restart forgets armed orders and kept messages.
@@ -18,7 +19,7 @@ from ..config import settings
 from ..models import MessageStatus, OutboundMessage, utcnow
 
 _lock = threading.Lock()
-_armed: dict[str, str] = {}          # order number -> fault ("missing_sku")
+_armed: dict[str, str] = {}          # order number -> fault (one of FAULTS)
 _kept: dict[str, dict] = {}          # order number -> {message_id, good, bad, problem}
 _wms_down = {"on": False}            # "WMS can't take updates": the confirmations API answers 503
 HAND_OVER = ("order.released", "wave.released")
@@ -37,16 +38,47 @@ def arm(order_number: str, fault: str = "missing_sku") -> None:
         _armed[order_number] = fault
 
 
-def _drop_sku(body: dict) -> str | None:
+FAULTS = ("missing_sku", "missing_quantity", "quantity_as_text", "task_id_as_text", "bad_date")
+
+
+def _damage(body: dict, fault: str) -> tuple[str, dict] | None:
+    """Puts one mistake in the hand-over message. Returns (what is wrong, where to point in the two messages):
+    mark = {bad: key, good: key, after: key or None (search from this key on), bad_note, good_note}."""
     lines = body.get("Lines") if isinstance(body, dict) else None
     if not isinstance(lines, list) or not lines or not isinstance(lines[0], dict):
         return None
     line = lines[0]
-    key = next((k for k in line if k.lower() == "sku"), None)
-    if key is None:
+    n = line.get("LineNumber", 1)
+    task = (line.get("Tasks") or [None])[0]
+    if fault == "missing_sku":
+        key = next((k for k in line if k.lower() == "sku"), None)
+        if key is None:
+            return None
+        sku = line.pop(key)
+        return (f"Line {n} was sent without its SKU ({sku}): \"{key}\" is required",
+                {"bad": "LineNumber", "good": key, "after": None, "bad_note": f"line {n}: no Sku", "good_note": "Sku restored"})
+    if not isinstance(task, dict):
         return None
-    sku = line.pop(key)
-    return f"Line {line.get('LineNumber', 1)} was sent without its SKU ({sku}): \"{key}\" is required"
+    if fault == "missing_quantity" and "Quantity" in task:
+        q = task.pop("Quantity")
+        return (f"Line {n}'s task was sent without its quantity ({q}): \"Quantity\" is required",
+                {"bad": "TaskId", "good": "Quantity", "after": "Tasks", "bad_note": "task: no Quantity", "good_note": "Quantity restored"})
+    if fault == "quantity_as_text" and isinstance(task.get("Quantity"), (int, float)):
+        q = task["Quantity"]
+        task["Quantity"] = f"{q:g} each"
+        return (f"Line {n}'s task quantity was sent as text (\"{q:g} each\") instead of a number ({q:g})",
+                {"bad": "Quantity", "good": "Quantity", "after": "Tasks", "bad_note": "text, not a number", "good_note": "a number again"})
+    if fault == "task_id_as_text" and isinstance(task.get("TaskId"), int):
+        t = task["TaskId"]
+        task["TaskId"] = f"T-{t}"
+        return (f"Line {n}'s task id was sent as text (\"T-{t}\") instead of a number ({t})",
+                {"bad": "TaskId", "good": "TaskId", "after": "Tasks", "bad_note": "text, not a number", "good_note": "a number again"})
+    if fault == "bad_date" and isinstance(body.get("OccurredAt"), str):
+        good = body["OccurredAt"]
+        body["OccurredAt"] = "12/31/2026 7:00 PM"
+        return (f"\"OccurredAt\" was sent as a local date (\"12/31/2026 7:00 PM\") instead of an ISO 8601 timestamp ({good})",
+                {"bad": "OccurredAt", "good": "OccurredAt", "after": None, "bad_note": "not ISO 8601", "good_note": "ISO 8601 again"})
+    return None
 
 
 def apply(msg: OutboundMessage) -> None:
@@ -58,12 +90,14 @@ def apply(msg: OutboundMessage) -> None:
     if not fault:
         return
     body = json.loads(msg.payload)
-    problem = _drop_sku(body)
-    if problem is None:
+    done = _damage(body, fault)
+    if done is None:
         return
+    problem, mark = done
     with _lock:
         _armed.pop(msg.reference, None)
-        _kept[msg.reference] = {"message_id": msg.id, "good": msg.payload, "bad": json.dumps(body), "problem": problem}
+        _kept[msg.reference] = {"message_id": msg.id, "good": msg.payload, "bad": json.dumps(body), "problem": problem,
+                                "fault": fault, "mark": mark}
     msg.payload = json.dumps(body)
 
 
@@ -74,6 +108,7 @@ def info(db: Session, order_number: str) -> dict | None:
         return None
     msg = db.get(OutboundMessage, k["message_id"])
     return {"order": order_number, "message_id": k["message_id"], "problem": k["problem"],
+            "fault": k.get("fault", "missing_sku"), "mark": k.get("mark"),
             "bad": json.loads(k["bad"]), "corrected": json.loads(k["good"]),
             "status": msg.status if msg else None, "response_code": msg.response_code if msg else None,
             "response_body": msg.response_body if msg else None}
